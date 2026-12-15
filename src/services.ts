@@ -3,6 +3,7 @@ import type { Depot } from './tdf/depot.ts';
 import type { Installation } from './tdf/installation.ts';
 import type { Maison } from './tdf/maison.ts';
 import type { Norminette } from './tdf/norminette.ts';
+import type { Traceur } from './tdf/traceur.ts';
 
 export interface Services {
   journal: vscode.LogOutputChannel;
@@ -11,6 +12,7 @@ export interface Services {
   norminette: Norminette;
   maison: Maison;
   depot: Depot;
+  traceur: Traceur;
 }
 
 export function message(erreur: unknown): string {

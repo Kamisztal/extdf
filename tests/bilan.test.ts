@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { absents, cheminTeste, comparer, echecs, lireBilan, regressions, toutTeste } from '../src/noyau/bilan.ts';
+import { absents, cheminTeste, comparer, echecs, lireBilan, regressions, renduACorriger, toutTeste } from '../src/noyau/bilan.ts';
 import { fixture } from './outils.ts';
 
 test('libft : compte les fonctions et garde les détails', () => {
@@ -25,7 +25,7 @@ test('libft : warn compte comme réussi, skip comme absent, les contrôles ko vo
   assert.equal(bilan.ok, 1);
   assert.equal(bilan.total, 2);
   assert.deepEqual(absents(bilan), ['ft_split']);
-  assert.deepEqual(bilan.rendu, ['prototype de ft_split : absent de libft.h', 'Makefile à la racine']);
+  assert.deepEqual(renduACorriger(bilan), ['prototype de ft_split · absent de libft.h', 'Makefile à la racine']);
 });
 
 test('un fichier en cours d\'écriture n\'est pas terminé, sa dernière ligne coupée est ignorée', () => {
@@ -41,7 +41,7 @@ test('printf : une catégorie est réussie quand elle n\'a aucun ko', () => {
   assert.equal(bilan.total, 15);
   assert.equal(bilan.ok, 8);
   assert.match(echecs(bilan).find((echec) => echec.nom.startsWith('%u'))!.details[0]!, /sortie différente de printf/);
-  assert.equal(bilan.rendu.length, 1);
+  assert.equal(renduACorriger(bilan).length, 1);
   assert.equal(bilan.tests.at(-1)!.nom, 'stress aléatoire : 10000 appels');
 });
 

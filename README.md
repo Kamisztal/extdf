@@ -20,9 +20,23 @@ Au-dessus de chaque fonction de ta Libft :
 
 Pour ft_printf, get_next_line et push_swap, le bouton est sur la fonction principale et relance tout le projet.
 
-- **En rouge** : la ligne accusée par tdf (comportement indéfini, plantage, compilation). Le soulignement part dès que tu enregistres une modification, car la ligne a pu bouger.
+- **En rouge, pendant que tu écris** : les fonctions interdites par le sujet et les prototypes faux, dans les `.c` et les `.h`.
+- **En rouge, après un test** : la ligne accusée par tdf (comportement indéfini, plantage, compilation), et le `malloc` jamais libéré. Le soulignement part dès que tu enregistres une modification, car la ligne a pu bouger.
 - **En jaune** : les erreurs de norme, vérifiées à l'ouverture du projet et à chaque enregistrement. L'extension se sert de ta norminette, ou propose d'installer la sienne.
 - **Une alerte** te prévient quand une fonction qui passait ne passe plus.
+
+- **Mode watch** : quand tu enregistres une fonction de ta Libft, elle est retestée toute seule. L'œil dans la barre d'état l'active ou le désactive.
+- **Survol** : passe la souris sur une fonction du sujet pour voir ce qu'elle doit faire, son état et les cas qui échouent. Jamais la solution.
+- **Header 42** : inséré dans les nouveaux fichiers créés depuis VS Code, mis à jour à chaque enregistrement. `Ctrl+Alt+H` l'ajoute à un fichier existant. Ton login et ton mail viennent des fichiers du projet, ou des réglages `tdf.login` et `tdf.email`. Si l'extension `kube.42header` est installée, elle garde la main.
+
+### Dans le panneau du fou
+
+L'icône en forme de bonnet de fou, à gauche, ouvre deux listes. Un clic sur une ligne mène au problème.
+
+- **Prêt à rendre ?** : tests, norme, Makefile (règles, flags, relink), fonctions et prototypes, fichiers en trop ou oubliés, commits à pousser. Le bouton ▷ relance tous les tests.
+- **Mémoire** : les fuites et les erreurs mémoire, fonction par fonction, avec la ligne du `malloc` pour la Libft.
+
+Dans l'explorateur, les fichiers qui n'ont rien à faire dans le rendu sont en rouge avec une croix. La raison s'affiche au survol.
 
 ### Dans l'onglet Tests
 
@@ -48,7 +62,10 @@ Il faut `bash`, `cc`, `make` et `git`, sur macOS ou Linux, et Python 3.10 ou plu
 
 - **Libft** : les tests de `ft_split` ne compilent pas avec le compilateur d'Apple, donc le score s'arrête à 42/43. L'extension affiche « Pas testable ici » au lieu d'un échec.
 - **get_next_line** : tdf ne peut pas lancer ses tests, car il demande une détection de fuites absente sur Mac. L'extension affiche « tests impossibles ».
-- **ft_printf** : testé sans ASan. Le traceur mémoire de tdf reste actif.
+- **ft_printf** : testé sans ASan, donc les fuites et les écritures hors limites ne sont pas vues.
+- **push_swap** : les fuites demandent valgrind, absent sur Mac.
+
+Le panneau Mémoire le dit quand les fuites n'ont pas été vérifiées : reteste alors sur un poste de l'école.
 
 ## Développer
 
@@ -67,7 +84,9 @@ src/
 ├── installateur.ts  installe et met à jour tdf et la norminette
 ├── noyau/           reconnaître un projet, comprendre un .res et la norminette
 ├── tdf/             lancer tdf et la norminette, garder les résultats
-└── ui/              onglet Tests, boutons, soulignements, barre d'état, terminal
+└── ui/              onglet Tests, panneau du fou, boutons, soulignements, header, survol, barre d'état
+ressources/
+└── traceur.c        retrouve la ligne des malloc jamais libérés
 ```
 
 `noyau/` et `tdf/` n'importent jamais `vscode` (ESLint le vérifie) : ils se testent avec `node --test`.
@@ -76,13 +95,18 @@ src/
 
 | Module | Lancé depuis l'extension | Depuis le menu de tdf |
 |---|---|---|
-| Libft | `run.sh libft -k`, puis `results` dans le dossier de build | `~/.testeur_des_fous/derniere/libft.res` |
+| Libft | `run.sh libft -k --audit`, puis `results` dans le dossier de build | `~/.testeur_des_fous/derniere/libft.res` |
 | ft_printf | `run.sh printf --machine FICHIER` | `~/.testeur_des_fous/derniere/printf.res` |
 | get_next_line, push_swap | `~/.testeur_des_fous/derniere/<module>.res` | le même fichier |
 
 Sans son interface, tdf n'écrit ni `libft.res` ni `printf.res`. C'est pour cela que l'extension les prend à la source et garde sa propre copie, par projet, dans `~/.tdf-vscode/resultats`. Elle n'écrit jamais dans `~/.testeur_des_fous`.
 
 Quand tu testes quelques fonctions seulement (`run.sh libft atoi`), `noyau/fusion.ts` range leur résultat dans le dernier score complet et note leur date sur une ligne `V`.
+
+Deux ajouts de l'extension dans sa copie du résultat de la Libft :
+
+- les lignes `A` viennent de `--audit` : Makefile, relink, README ;
+- les lignes `M` viennent de `ressources/traceur.c`. Quand tdf annonce une fuite, l'extension recompile les tests de tdf avec ce traceur, dans un dossier temporaire, et note la pile d'appels de chaque `malloc` jamais libéré.
 
 ## Crédits
 

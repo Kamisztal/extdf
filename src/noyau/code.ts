@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { nettoyer } from './langageC.ts';
 
 const IGNORES = new Set(['.git', 'node_modules', 'testeur_des_fous', 'tdf']);
 
@@ -26,7 +27,7 @@ export function fichiersDeCode(dossier: string): FichierDeCode[] {
 
 /** Numéro de ligne, à partir de 0, où la fonction est écrite. Ni un appel, ni un prototype. */
 export function ligneDeDefinition(source: string, fonction: string): number | undefined {
-  const lignes = source.split('\n');
+  const lignes = nettoyer(source).split('\n');
   const debut = new RegExp(`^\\s*[a-zA-Z_][\\w\\s*]*\\b${fonction}\\s*\\(`);
   const index = lignes.findIndex((ligne, i) => {
     if (!debut.test(ligne)) {
@@ -58,10 +59,6 @@ export function chercherDefinitions(fichiers: FichierDeCode[], fonctions: readon
   return definitions;
 }
 
-function sansCommentaires(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
-}
-
 /**
  * Les fonctions demandées, plus celles qui les appellent, de proche en proche :
  * casser ft_calloc casse aussi ft_strdup s'il s'en sert.
@@ -71,7 +68,7 @@ export function avecCellesQuiSEnServent(projet: string, demandees: string[], tou
   for (const { chemin } of fichiersDeCode(projet)) {
     const fonction = basename(chemin, '.c');
     if (chemin.endsWith('.c') && toutes.includes(fonction)) {
-      sources.set(fonction, sansCommentaires(readFileSync(chemin, 'utf8')));
+      sources.set(fonction, nettoyer(readFileSync(chemin, 'utf8')));
     }
   }
   const choisies = new Set(demandees);

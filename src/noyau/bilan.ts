@@ -1,3 +1,4 @@
+import { lireFuite, type Fuite } from './fuites.ts';
 import type { Module } from './projet.ts';
 
 export type EtatDuTest = 'reussi' | 'echec' | 'absent' | 'non teste';
@@ -13,6 +14,15 @@ export interface Test {
   section: string;
   /** Vrai quand c'est le fichier de tests de tdf qui ne compile pas, pas le code de l'étudiant. */
   fauteDuTesteur: boolean;
+  /** Libft : les malloc jamais libérés, quand le traceur de l'extension les a retrouvés. */
+  fuites?: Fuite[];
+}
+
+/** Un contrôle de rendu fait par tdf : Makefile, README, prototypes... */
+export interface Controle {
+  titre: string;
+  detail: string;
+  etat: 'ok' | 'ko' | 'note';
 }
 
 export interface Bilan {
@@ -21,8 +31,8 @@ export interface Bilan {
   tests: Test[];
   ok: number;
   total: number;
-  /** Contrôles de rendu en échec : Makefile, README, prototypes... */
-  rendu: string[];
+  /** Contrôles de rendu. Pour gnl et push_swap, tdf les compte parmi les tests. */
+  controles: Controle[];
   /** Faux tant que tdf n'a pas écrit sa ligne de fin. */
   termine: boolean;
   /** Vrai quand tdf a fini sans avoir pu lancer ses vrais tests. */
@@ -31,6 +41,11 @@ export interface Bilan {
 
 export function echecs(bilan: Bilan): Test[] {
   return bilan.tests.filter((test) => test.etat === 'echec');
+}
+
+/** Contrôles de rendu en échec, en une ligne chacun. */
+export function renduACorriger(bilan: Bilan): string[] {
+  return bilan.controles.filter(({ etat }) => etat === 'ko').map(({ titre, detail }) => (detail ? `${titre} · ${detail}` : titre));
 }
 
 /** Fonctions pas encore écrites. */
@@ -72,7 +87,12 @@ function nombre(champ: string | undefined): number {
 }
 
 function vide(module: Module): Bilan {
-  return { module, tests: [], ok: 0, total: 0, rendu: [], termine: false, incomplet: false };
+  return { module, tests: [], ok: 0, total: 0, controles: [], termine: false, incomplet: false };
+}
+
+/** ok, ko, warn dans la Libft ; OK, KO, ~~ dans printf. */
+function etatDuControle(mot: string): Controle['etat'] {
+  return mot.toLowerCase() === 'ok' ? 'ok' : mot.toLowerCase() === 'ko' ? 'ko' : 'note';
 }
 
 function compter(bilan: Bilan): void {
@@ -80,11 +100,11 @@ function compter(bilan: Bilan): void {
   bilan.total = bilan.tests.length;
 }
 
-/** T nom état contrôles ms détails… · P nom état message · A état titre détail · END */
+/** T nom état contrôles ms détails… · P nom état message · A état titre détail · M (traceur) · END */
 function lireLibft(lignes: Ligne[]): Bilan {
   const bilan = vide('libft');
 
-  for (const [genre, a = '', b = '', c = '', , ...details] of lignes) {
+  for (const [genre, a = '', b = '', c = '', d = '', ...details] of lignes) {
     if (genre === 'T') {
       const test: Test = { nom: `ft_${a}`, etat: 'reussi', type: '', details, section: '', fauteDuTesteur: false };
       if (b === 'skip') {
@@ -98,9 +118,15 @@ function lireLibft(lignes: Ligne[]): Bilan {
       }
       bilan.tests.push(test);
     } else if (genre === 'P' && (b === 'ko' || b === 'missing')) {
-      bilan.rendu.push(`prototype de ft_${a} : ${c}`);
-    } else if (genre === 'A' && a === 'ko') {
-      bilan.rendu.push(b);
+      bilan.controles.push({ titre: `prototype de ft_${a}`, detail: c, etat: 'ko' });
+    } else if (genre === 'A') {
+      bilan.controles.push({ titre: b, detail: c, etat: etatDuControle(a) });
+    } else if (genre === 'M') {
+      const fuite = lireFuite([b, c, d, ...details]);
+      const test = bilan.tests.find(({ nom }) => nom === `ft_${a}`);
+      if (fuite && test) {
+        test.fuites = [...(test.fuites ?? []), fuite];
+      }
     } else if (genre === 'END') {
       bilan.termine = true;
     }
@@ -136,8 +162,8 @@ function lirePrintf(lignes: Ligne[]): Bilan {
     } else if (genre === 'C') {
       // La graine change à chaque lancement : sans elle, le test garde le même nom d'une fois sur l'autre.
       categories.set(a, { titre: b.replaceAll('\\\\', '\\').replace(/, graine \d+/, ''), ko: nombre(d) });
-    } else if (genre === 'S' && a === 'KO') {
-      bilan.rendu.push(c ? `${b} · ${c}` : b);
+    } else if (genre === 'S') {
+      bilan.controles.push({ titre: b, detail: c, etat: etatDuControle(a) });
     } else if (genre === 'T' || genre === 'E') {
       bilan.termine = true;
     }

@@ -5,6 +5,7 @@ import { Depot } from './tdf/depot.ts';
 import { DOSSIER_EXTENSION, Installation } from './tdf/installation.ts';
 import { Maison } from './tdf/maison.ts';
 import { Norminette } from './tdf/norminette.ts';
+import { Traceur } from './tdf/traceur.ts';
 
 export function activate(contexte: vscode.ExtensionContext): void {
   const journal = vscode.window.createOutputChannel('Le testeur des fous', { log: true });
@@ -22,6 +23,7 @@ export function activate(contexte: vscode.ExtensionContext): void {
     norminette: new Norminette(),
     maison: new Maison(),
     depot: new Depot(join(DOSSIER_EXTENSION, 'resultats')),
+    traceur: new Traceur(contexte.asAbsolutePath(join('ressources', 'traceur.c'))),
   });
   contexte.subscriptions.push(
     controleur,
@@ -35,6 +37,8 @@ export function activate(contexte: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('tdf.installer', () => controleur.installer()),
     vscode.commands.registerCommand('tdf.mettreAJour', () => controleur.mettreAJour()),
     vscode.commands.registerCommand('tdf.installerNorminette', () => controleur.installerNorminette()),
+    vscode.commands.registerCommand('tdf.basculerWatch', () => controleur.basculerWatch()),
+    vscode.commands.registerCommand('tdf.header42', () => controleur.insererHeader()),
     vscode.commands.registerCommand('tdf.voirJournal', () => journal.show()),
   );
   controleur.demarrer();

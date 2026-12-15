@@ -1,7 +1,8 @@
 import { basename } from 'node:path';
 import type { Bilan, Test } from '../noyau/bilan.ts';
 import { chercherDefinitions, type Definition, type FichierDeCode } from '../noyau/code.ts';
-import { trouverPosition } from '../noyau/details.ts';
+import { trouverPosition, type Position } from '../noyau/details.ts';
+import { responsable } from '../noyau/fuites.ts';
 import { FONCTIONS_LIBFT } from '../noyau/libft.ts';
 import type { Projet } from '../noyau/projet.ts';
 import { dateDuTest, modifiesDepuis, type Score } from '../tdf/depot.ts';
@@ -52,10 +53,19 @@ export class Vue {
    * Ligne de code accusée par tdf, si elle est dans le projet et n'a pas bougé depuis le test.
    * `quand` : l'heure du test, s'il est trop récent pour être dans le score.
    */
-  endroit(test: Test, quand = this.score && dateDuTest(this.score, test.nom)): Definition | undefined {
-    const position = test.etat === 'echec' ? trouverPosition(test.details) : undefined;
-    const fichier = position && this.fichiers.find(({ chemin }) => basename(chemin) === position.fichier);
-    if (!position || !fichier || !quand || fichier.date > quand.getTime()) {
+  endroit(test: Test, quand?: Date): Definition | undefined {
+    if (test.etat !== 'echec') {
+      return undefined;
+    }
+    const [fuite] = test.fuites ?? [];
+    const position = test.type === 'FUITE' && fuite ? responsable(fuite, test.nom) : trouverPosition(test.details);
+    return position && this.lieu(position, test.nom, quand);
+  }
+
+  /** Cette position dans le projet, ou undefined si le fichier a changé depuis le test de `nom`. */
+  lieu(position: Position, nom: string, quand = this.score && dateDuTest(this.score, nom)): Definition | undefined {
+    const fichier = this.fichiers.find(({ chemin }) => basename(chemin) === position.fichier);
+    if (!fichier || !quand || fichier.date > quand.getTime()) {
       return undefined;
     }
     return { chemin: fichier.chemin, ligne: position.ligne - 1 };

@@ -1,4 +1,4 @@
-import { absents, echecs, toutTeste, type Bilan, type Test } from '../noyau/bilan.ts';
+import { absents, echecs, renduACorriger, toutTeste, type Bilan, type Test } from '../noyau/bilan.ts';
 import { FONCTIONS_LIBFT } from '../noyau/libft.ts';
 import { NOMS, type Projet } from '../noyau/projet.ts';
 import type { Score } from '../tdf/depot.ts';
@@ -53,7 +53,7 @@ function ligneEchec(echec: Test): string {
 }
 
 export function toutEstPropre(bilan: Bilan): boolean {
-  return bilan.total > 0 && bilan.ok === bilan.total && bilan.rendu.length === 0 && !bilan.incomplet;
+  return bilan.total > 0 && bilan.ok === bilan.total && renduACorriger(bilan).length === 0 && !bilan.incomplet;
 }
 
 function quand(date: Date): string {
@@ -64,6 +64,7 @@ function blocsDuScore({ bilan, date, evolution }: Score, perime: boolean): strin
   const blocs: string[] = [];
   const rouges = echecs(bilan);
   const pasEcrites = absents(bilan);
+  const rendu = renduACorriger(bilan);
 
   if (bilan.incomplet) {
     blocs.push('tdf n\'a pas pu lancer ses tests sur cette machine. Le détail est dans le journal.');
@@ -80,8 +81,8 @@ function blocsDuScore({ bilan, date, evolution }: Score, perime: boolean): strin
   if (pasEcrites.length > 0) {
     blocs.push(`Pas encore écrites : ${listeCourte(pasEcrites)}`);
   }
-  if (bilan.rendu.length > 0) {
-    blocs.push(`Rendu à corriger :\n${bilan.rendu.slice(0, MAX_ECHECS).map((r) => `- ${echapper(couper(r))}`).join('\n')}`);
+  if (rendu.length > 0) {
+    blocs.push(`Rendu à corriger :\n${rendu.slice(0, MAX_ECHECS).map((r) => `- ${echapper(couper(r))}`).join('\n')}`);
   }
   if (!bilan.incomplet && !toutTeste(bilan)) {
     blocs.push('Seules quelques fonctions ont été testées pour l\'instant.');

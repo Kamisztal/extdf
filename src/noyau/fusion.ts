@@ -2,6 +2,9 @@
  * tdf sait tester quelques fonctions de la Libft seulement : il marque alors toutes les autres
  * « non sélectionnée ». Pour garder un score sur 43, on reprend leur résultat précédent.
  *
+ * Les contrôles de rendu (lignes A), que tdf ne refait pas dans ce cas, et les fuites localisées
+ * (lignes M) des autres fonctions sont repris aussi.
+ *
  * Chaque fonction retestée est datée par une ligne à nous, que tdf n'écrit jamais :
  * V <nom> <millisecondes>
  */
@@ -16,10 +19,17 @@ function lignesPar(contenu: string, genre: string): Map<string, string> {
   );
 }
 
+/** Lignes d'un genre, sauf celles des fonctions retestées. */
+function reprendre(contenu: string, genre: string, refaites = new Set<string>()): string[] {
+  return contenu.split('\n').filter((ligne) => ligne.startsWith(`${genre}\t`) && !refaites.has(ligne.split('\t')[1] ?? ''));
+}
+
 export function fusionner(precedent: string, partiel: string, date: Date): string {
   const anciens = lignesPar(precedent, 'T');
   const dates = lignesPar(precedent, 'V');
   const lignes: string[] = [];
+  const refaites = new Set<string>();
+  const audit = /^A\t/m.test(partiel) ? [] : reprendre(precedent, 'A');
 
   for (const ligne of partiel.split('\n')) {
     const laissee = NON_SELECTIONNEE.exec(ligne)?.[1];
@@ -28,9 +38,10 @@ export function fusionner(precedent: string, partiel: string, date: Date): strin
       lignes.push(anciens.get(laissee) ?? ligne);
     } else {
       if (ligne.startsWith('T\t')) {
+        refaites.add(nom);
         dates.set(nom, `V\t${nom}\t${date.getTime()}`);
       } else if (ligne === 'END') {
-        lignes.push(...dates.values());
+        lignes.push(...audit, ...reprendre(precedent, 'M', refaites), ...dates.values());
       }
       lignes.push(ligne);
     }

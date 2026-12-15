@@ -6,6 +6,7 @@ import { lireBilan, type Bilan } from '../noyau/bilan.ts';
 import type { Module, Projet } from '../noyau/projet.ts';
 import type { Testeur } from './installation.ts';
 import type { Maison } from './maison.ts';
+import { fonctionsQuiFuient, type Traceur } from './traceur.ts';
 
 export interface Options {
   testeur: Testeur;
@@ -16,6 +17,8 @@ export interface Options {
   fonctions?: string[];
   /** Dossier de la norminette installée par l'extension, pour que tdf vérifie aussi la Norme. */
   dossierNorminette?: string;
+  /** Libft : retrouve la ligne des malloc qui fuient. */
+  traceur?: Traceur;
   /** Tout ce que tdf affiche. */
   surSortie: (texte: string) => void;
   /** Libft : le résultat en train de se remplir, à chaque test terminé. */
@@ -27,6 +30,8 @@ export class TestsArretes extends Error {}
 interface Recette {
   options: string[];
   resultat: () => string | undefined;
+  /** Libft : dossier de build de tdf, gardé jusqu'à la fin du lancement. */
+  build?: () => string | undefined;
 }
 
 function lire(fichier: string): string | undefined {
@@ -42,17 +47,17 @@ function lire(fichier: string): string | undefined {
  * Libft et printf ne l'écrivent dans ~/.testeur_des_fous que depuis l'interface : on le prend
  * à la source. Effet voulu : ces lancements ne touchent pas à la progression du joueur.
  */
-function recette(module: Module, temporaire: string, maison: Maison): Recette {
+function recette(module: Module, temporaire: string, maison: Maison, complet: boolean): Recette {
   switch (module) {
-    case 'libft':
-      // -k garde le dossier de build, qui contient « results » (le futur libft.res).
-      return {
-        options: ['-k'],
-        resultat: () => {
-          const build = readdirSync(temporaire).find((nom) => nom.startsWith('testeur_des_fous.'));
-          return build && lire(join(temporaire, build, 'results'));
-        },
+    case 'libft': {
+      const build = () => {
+        const nom = readdirSync(temporaire).find((entree) => entree.startsWith('testeur_des_fous.'));
+        return nom && join(temporaire, nom);
       };
+      // -k garde le dossier de build, qui contient « results » (le futur libft.res).
+      // --audit vérifie le Makefile et le rendu même quand des tests échouent.
+      return { options: complet ? ['-k', '--audit'] : ['-k'], resultat: () => lire(join(build() ?? '', 'results')), build };
+    }
     case 'printf': {
       const machine = join(temporaire, 'printf.res');
       // Sur macOS, ASan refuse detect_leaks=1 et tous les tests s'arrêtent. Le traceur malloc
@@ -77,7 +82,7 @@ export async function lancerTests(options: Options): Promise<string> {
   const { testeur, projet, maison, signal, surSortie, surAvance } = options;
   const fonctions = (options.fonctions ?? []).map((nom) => nom.replace(/^ft_/, ''));
   const temporaire = mkdtempSync(join(tmpdir(), 'tdf-vscode-'));
-  const { options: arguments_, resultat } = recette(projet.module, temporaire, maison);
+  const { options: arguments_, resultat, build } = recette(projet.module, temporaire, maison, fonctions.length === 0);
   let vu = 0;
   const suivi = setInterval(() => {
     const contenu = projet.module === 'libft' ? resultat() : undefined;
@@ -100,10 +105,27 @@ export async function lancerTests(options: Options): Promise<string> {
     if (code > 1 || !contenu || !lireBilan(projet.module, contenu).termine) {
       throw new Error(`tdf s'est arrêté avant la fin (code ${code})`);
     }
-    return contenu;
+    return await localiserLesFuites(contenu, build?.(), options);
   } finally {
     clearInterval(suivi);
     rmSync(temporaire, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+async function localiserLesFuites(contenu: string, build: string | undefined, options: Options): Promise<string> {
+  const { traceur, testeur, projet, signal, surSortie } = options;
+  if (!traceur || !build || fonctionsQuiFuient(contenu).length === 0) {
+    return contenu;
+  }
+  try {
+    return await traceur.completer(contenu, { testeur, projet, build, signal });
+  } catch (erreur) {
+    if (signal.aborted) {
+      throw new TestsArretes('tests arrêtés');
+    }
+    // Le résultat de tdf reste bon : il manque seulement la ligne du malloc.
+    surSortie(`\nLigne des fuites introuvable : ${erreur instanceof Error ? erreur.message : String(erreur)}\n`);
+    return contenu;
   }
 }
 

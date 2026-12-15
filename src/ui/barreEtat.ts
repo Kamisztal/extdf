@@ -12,7 +12,11 @@ export class BarreEtat implements vscode.Disposable {
   private readonly score = vscode.window.createStatusBarItem('tdf.score', vscode.StatusBarAlignment.Left, 10);
   private readonly bouton = vscode.window.createStatusBarItem('tdf.ouvrir', vscode.StatusBarAlignment.Left, 9);
 
+  private readonly watch = vscode.window.createStatusBarItem('tdf.watch', vscode.StatusBarAlignment.Left, 8);
+
   constructor() {
+    this.watch.name = 'Mode watch de tdf';
+    this.watch.command = 'tdf.basculerWatch';
     this.score.name = 'Score tdf';
     this.bouton.name = 'Ouvrir le testeur des fous';
     this.bouton.text = '$(terminal)';
@@ -21,7 +25,19 @@ export class BarreEtat implements vscode.Disposable {
     this.bouton.command = 'tdf.ouvrirTesteur';
   }
 
-  afficher(etat: Etat | undefined, daltonien: boolean): void {
+  /** `watch` : undefined quand le mode watch n'existe pas pour ce projet. */
+  afficher(etat: Etat | undefined, daltonien: boolean, watch?: boolean): void {
+    if (etat?.testeurInstalle && watch !== undefined) {
+      this.watch.text = watch ? '$(eye)' : '$(eye-closed)';
+      const texte = watch
+        ? 'Mode watch : la fonction que tu enregistres est retestée toute seule. Clic : désactiver'
+        : 'Mode watch désactivé. Clic : retester chaque fonction quand tu l\'enregistres';
+      this.watch.tooltip = texte;
+      this.watch.accessibilityInformation = { label: texte, role: 'button' };
+      this.watch.show();
+    } else {
+      this.watch.hide();
+    }
     if (!etat) {
       this.score.hide();
       this.bouton.hide();
@@ -46,5 +62,6 @@ export class BarreEtat implements vscode.Disposable {
   dispose(): void {
     this.score.dispose();
     this.bouton.dispose();
+    this.watch.dispose();
   }
 }

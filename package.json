@@ -2,7 +2,7 @@
   "name": "tdf-vscode",
   "displayName": "Le testeur des fous",
   "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap fonction par fonction, avec les erreurs et la norme soulignées dans ton code.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "tdf-vscode",
   "private": true,
   "license": "MIT",
@@ -81,6 +81,17 @@
         "category": "tdf"
       },
       {
+        "command": "tdf.basculerWatch",
+        "title": "Activer ou désactiver le mode watch",
+        "category": "tdf",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "tdf.header42",
+        "title": "Insérer ou mettre à jour le header 42",
+        "category": "tdf"
+      },
+      {
         "command": "tdf.voirJournal",
         "title": "Voir le journal",
         "category": "tdf"
@@ -92,6 +103,11 @@
           "command": "tdf.relancerEchecs",
           "when": "view == workbench.view.testing",
           "group": "navigation@9"
+        },
+        {
+          "command": "tdf.lancerTests",
+          "when": "view == tdf.pret || view == tdf.memoire",
+          "group": "navigation@1"
         }
       ]
     },
@@ -114,6 +130,26 @@
           "type": "boolean",
           "default": true,
           "description": "Souligner les erreurs de norme à l'ouverture du projet et à chaque enregistrement."
+        },
+        "tdf.watch": {
+          "type": "boolean",
+          "default": true,
+          "description": "Libft : retester toute seule la fonction que tu viens d'enregistrer."
+        },
+        "tdf.header42": {
+          "type": "boolean",
+          "default": true,
+          "description": "Insérer le header 42 dans les nouveaux fichiers et le mettre à jour à chaque enregistrement."
+        },
+        "tdf.login": {
+          "type": "string",
+          "default": "",
+          "description": "Ton login 42, pour le header. Vide : celui des fichiers du projet."
+        },
+        "tdf.email": {
+          "type": "string",
+          "default": "",
+          "description": "Ton mail 42, pour le header. Vide : celui des fichiers du projet."
         }
       }
     },
@@ -167,6 +203,45 @@
           "highContrast": "#78c8ff",
           "highContrastLight": "#0b6bab"
         }
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "tdf.header42",
+        "key": "ctrl+alt+h",
+        "when": "editorTextFocus && editorLangId =~ /^(c|cpp|makefile)$/"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "tdf",
+          "title": "Le testeur des fous",
+          "icon": "media/fou.svg"
+        }
+      ]
+    },
+    "views": {
+      "tdf": [
+        {
+          "id": "tdf.pret",
+          "name": "Prêt à rendre ?"
+        },
+        {
+          "id": "tdf.memoire",
+          "name": "Mémoire"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "tdf.pret",
+        "contents": "Ouvre une Libft, un ft_printf, un get_next_line ou un push_swap."
+      },
+      {
+        "view": "tdf.memoire",
+        "when": "!tdf.teste",
+          "contents": "Lance les tests pour chercher les fuites.\n[Lancer les tests](command:tdf.lancerTests)"
       }
     ]
   },

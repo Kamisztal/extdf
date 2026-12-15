@@ -1,4 +1,5 @@
 import type { Test } from '../noyau/bilan.ts';
+import { decrire, responsable } from '../noyau/fuites.ts';
 import { comparatif, type Comparatif } from '../noyau/details.ts';
 
 /** Textes d'un test, sans dépendance à VS Code. */
@@ -21,7 +22,12 @@ export function messages(test: Test): MessageDuTest[] {
   const compares: MessageDuTest[] = [];
   const reste: string[] = [];
 
-  for (const detail of test.details) {
+  const fuites = (test.fuites ?? []).map((fuite) => {
+    const { fichier, ligne } = responsable(fuite, test.nom);
+    return `${fichier}:${ligne} : ${decrire(fuite)}`;
+  });
+  // Pour une fuite, la ligne du malloc en dit plus que le compte d'octets de tdf.
+  for (const detail of test.type === 'FUITE' ? [...fuites, ...test.details] : [...test.details, ...fuites]) {
     const trouve = comparatif(detail);
     if (trouve) {
       compares.push({ texte: detail, comparatif: trouve });

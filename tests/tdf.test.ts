@@ -36,7 +36,7 @@ test('libft : récupère « results » dans le dossier de build et nettoie', asy
   ].join('\n'));
   assert.match(await tests(), /^T\tatoi\tko/);
   const [temporaire, args] = sortie().split('\n');
-  assert.equal(args, `libft --projet ${join(racine, 'projet')} -k`);
+  assert.equal(args, `libft --projet ${join(racine, 'projet')} -k --audit`);
   assert.equal(existsSync(temporaire!), false);
 });
 

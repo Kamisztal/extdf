@@ -28,9 +28,14 @@ export class Norme implements vscode.Disposable {
   private readonly collection = vscode.languages.createDiagnosticCollection('norme');
   private readonly norminette: Norminette;
   private readonly journal: vscode.LogOutputChannel;
+  private readonly changement = new vscode.EventEmitter<void>();
   private projet: Projet | undefined;
   /** Les vérifications se suivent : la plus récente a toujours le dernier mot. */
   private file: Promise<void> = Promise.resolve();
+
+  readonly surChangement = this.changement.event;
+  /** Nombre d'erreurs et première ligne, par fichier en faute. */
+  readonly erreurs = new Map<string, { nombre: number; ligne: number }>();
 
   constructor(norminette: Norminette, journal: vscode.LogOutputChannel) {
     this.norminette = norminette;
@@ -48,6 +53,8 @@ export class Norme implements vscode.Disposable {
     }
     this.projet = projet;
     this.collection.clear();
+    this.erreurs.clear();
+    this.changement.fire();
     if (projet) {
       await this.verifier(fichiersDeCode(projet.chemin).map(({ chemin }) => chemin));
     }
@@ -64,10 +71,16 @@ export class Norme implements vscode.Disposable {
   oublier(uris: readonly vscode.Uri[]): void {
     for (const uri of uris) {
       this.collection.delete(uri);
+      for (const chemin of this.erreurs.keys()) {
+        if (adresse(chemin).toString() === uri.toString()) {
+          this.erreurs.delete(chemin);
+        }
+      }
     }
   }
 
   dispose(): void {
+    this.changement.dispose();
     this.collection.dispose();
   }
 
@@ -81,7 +94,14 @@ export class Norme implements vscode.Disposable {
       for (const { chemin, erreurs } of rapport) {
         const lignes = readFileSync(chemin, 'utf8').split('\n');
         this.collection.set(adresse(chemin), erreurs.map((erreur) => probleme(erreur, lignes)));
+        const graves = erreurs.filter(({ simpleRemarque }) => !simpleRemarque);
+        if (graves.length > 0) {
+          this.erreurs.set(chemin, { nombre: graves.length, ligne: graves[0]!.ligne - 1 });
+        } else {
+          this.erreurs.delete(chemin);
+        }
       }
+      this.changement.fire();
     } catch (erreur) {
       this.journal.warn(`Norminette : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
     }

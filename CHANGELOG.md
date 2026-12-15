@@ -1,5 +1,15 @@
 # Historique
 
+## 0.3.0
+
+- Mode watch : la fonction enregistrée est retestée toute seule.
+- Fuites soulignées sur la ligne du `malloc`, et panneau Mémoire.
+- Panneau « Prêt à rendre ? » : tests, norme, Makefile, code et fichiers, avec un lien vers chaque problème.
+- Fonctions interdites et prototypes faux soulignés pendant la frappe.
+- Fichiers en trop en rouge dans l'explorateur.
+- Header 42 inséré et mis à jour.
+- Survol d'une fonction : le sujet, l'état et les cas qui échouent.
+
 ## 0.2.0
 
 - Onglet Tests : chaque fonction de la Libft, chaque catégorie de ft_printf et chaque contrôle de get_next_line et push_swap.
