@@ -1,5 +1,9 @@
 # Historique
 
+## 0.3.2
+
+- Thème « Nuit des fous », aux couleurs du menu de tdf, et icônes de fichiers en pixels. Les deux sont en option : rien ne change à l'installation.
+
 ## 0.3.1
 
 - Plus de bandeau rouge dans le code de la Libft : un clic sur l'état de la fonction ouvre sa bulle de détail.

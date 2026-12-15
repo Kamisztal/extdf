@@ -6,6 +6,7 @@ import { DOSSIER_EXTENSION, Installation } from './tdf/installation.ts';
 import { Maison } from './tdf/maison.ts';
 import { Norminette } from './tdf/norminette.ts';
 import { Traceur } from './tdf/traceur.ts';
+import { basculerIcones, basculerTheme } from './ui/apparence.ts';
 
 export function activate(contexte: vscode.ExtensionContext): void {
   const journal = vscode.window.createOutputChannel('Le testeur des fous', { log: true });
@@ -39,6 +40,8 @@ export function activate(contexte: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('tdf.installerNorminette', () => controleur.installerNorminette()),
     vscode.commands.registerCommand('tdf.basculerWatch', () => controleur.basculerWatch()),
     vscode.commands.registerCommand('tdf.header42', () => controleur.insererHeader()),
+    vscode.commands.registerCommand('tdf.basculerTheme', () => basculerTheme(contexte.globalState)),
+    vscode.commands.registerCommand('tdf.basculerIcones', () => basculerIcones(contexte.globalState)),
     vscode.commands.registerCommand('tdf.voirJournal', () => journal.show()),
   );
   controleur.demarrer();

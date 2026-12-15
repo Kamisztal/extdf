@@ -1,0 +1,96 @@
+{
+  "iconDefinitions": {
+    "c": {
+      "iconPath": "./icones/c.svg"
+    },
+    "c-clair": {
+      "iconPath": "./icones/c-clair.svg"
+    },
+    "h": {
+      "iconPath": "./icones/h.svg"
+    },
+    "h-clair": {
+      "iconPath": "./icones/h-clair.svg"
+    },
+    "makefile": {
+      "iconPath": "./icones/makefile.svg"
+    },
+    "makefile-clair": {
+      "iconPath": "./icones/makefile-clair.svg"
+    },
+    "fichier": {
+      "iconPath": "./icones/fichier.svg"
+    },
+    "fichier-clair": {
+      "iconPath": "./icones/fichier-clair.svg"
+    },
+    "texte": {
+      "iconPath": "./icones/texte.svg"
+    },
+    "texte-clair": {
+      "iconPath": "./icones/texte-clair.svg"
+    },
+    "archive": {
+      "iconPath": "./icones/archive.svg"
+    },
+    "archive-clair": {
+      "iconPath": "./icones/archive-clair.svg"
+    },
+    "dossier": {
+      "iconPath": "./icones/dossier.svg"
+    },
+    "dossier-clair": {
+      "iconPath": "./icones/dossier-clair.svg"
+    },
+    "dossier-ouvert": {
+      "iconPath": "./icones/dossier-ouvert.svg"
+    },
+    "dossier-ouvert-clair": {
+      "iconPath": "./icones/dossier-ouvert-clair.svg"
+    }
+  },
+  "file": "fichier",
+  "folder": "dossier",
+  "folderExpanded": "dossier-ouvert",
+  "rootFolder": "dossier",
+  "rootFolderExpanded": "dossier-ouvert",
+  "fileExtensions": {
+    "c": "c",
+    "h": "h",
+    "a": "archive",
+    "o": "archive",
+    "md": "texte",
+    "txt": "texte"
+  },
+  "fileNames": {
+    "makefile": "makefile"
+  },
+  "languageIds": {
+    "c": "c",
+    "makefile": "makefile",
+    "markdown": "texte"
+  },
+  "light": {
+    "file": "fichier-clair",
+    "folder": "dossier-clair",
+    "folderExpanded": "dossier-ouvert-clair",
+    "rootFolder": "dossier-clair",
+    "rootFolderExpanded": "dossier-ouvert-clair",
+    "fileExtensions": {
+      "c": "c-clair",
+      "h": "h-clair",
+      "a": "archive-clair",
+      "o": "archive-clair",
+      "md": "texte-clair",
+      "txt": "texte-clair"
+    },
+    "fileNames": {
+      "makefile": "makefile-clair"
+    },
+    "languageIds": {
+      "c": "c-clair",
+      "makefile": "makefile-clair",
+      "markdown": "texte-clair"
+    }
+  }
+}

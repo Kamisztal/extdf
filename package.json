@@ -2,7 +2,7 @@
   "name": "tdf-vscode",
   "displayName": "Le testeur des fous",
   "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap fonction par fonction, avec les erreurs et la norme soulignées dans ton code.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "tdf-vscode",
   "private": true,
   "license": "MIT",
@@ -30,7 +30,8 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onLanguage:c"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -89,6 +90,16 @@
       {
         "command": "tdf.header42",
         "title": "Insérer ou mettre à jour le header 42",
+        "category": "tdf"
+      },
+      {
+        "command": "tdf.basculerTheme",
+        "title": "Activer ou désactiver le thème Nuit des fous",
+        "category": "tdf"
+      },
+      {
+        "command": "tdf.basculerIcones",
+        "title": "Activer ou désactiver les icônes en pixels",
         "category": "tdf"
       },
       {
@@ -241,7 +252,22 @@
       {
         "view": "tdf.memoire",
         "when": "!tdf.teste",
-          "contents": "Lance les tests pour chercher les fuites.\n[Lancer les tests](command:tdf.lancerTests)"
+        "contents": "Lance les tests pour chercher les fuites.\n[Lancer les tests](command:tdf.lancerTests)"
+      }
+    ],
+    "themes": [
+      {
+        "id": "tdf-nuit-des-fous",
+        "label": "Nuit des fous (tdf)",
+        "uiTheme": "vs-dark",
+        "path": "./themes/nuit-des-fous.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "tdf-icones",
+        "label": "Pixels des fous (tdf)",
+        "path": "./themes/icones.json"
       }
     ]
   },

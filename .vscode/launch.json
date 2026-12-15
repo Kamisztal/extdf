@@ -5,7 +5,12 @@
       "name": "Lancer l'extension",
       "type": "extensionHost",
       "request": "launch",
-      "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+      // Le dossier est donné deux fois exprès : avec un seul, VS Code affiche d'office
+      // le thème de l'extension en cours de développement, même s'il n'est pas activé.
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "--extensionDevelopmentPath=${workspaceFolder}"
+      ],
       "outFiles": ["${workspaceFolder}/dist/**/*.js"],
       "preLaunchTask": "watch"
     }
