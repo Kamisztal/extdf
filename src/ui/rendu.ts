@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import * as vscode from 'vscode';
 import { expliquer, parasites, type Parasite } from '../noyau/fichiers.ts';
 import type { Projet } from '../noyau/projet.ts';
+import { estActif } from '../reglages.ts';
 import { message } from '../services.ts';
 import { lireDepot, type EtatDuDepot } from '../tdf/git.ts';
 import { surveiller } from '../tdf/surveillance.ts';
@@ -104,9 +105,11 @@ export class Rendu implements vscode.FileDecorationProvider, vscode.Disposable {
     const refuses = new Set(this.parasites.map(({ chemin }) => chemin));
     this.oublies = depot.fichiers.filter(({ chemin, suivi }) => !suivi && !refuses.has(chemin)).map(({ chemin }) => chemin);
     this.git = depot.git;
-    this.rouges = new Map(this.parasites.map((parasite) => [adresse(join(racine, parasite.chemin)).toString(), parasite]));
+    // Coupé, rien ne change dans l'explorateur. « Prêt à rendre ? » garde la liste.
+    const aMontrer = estActif('fichiersEnTrop') ? this.parasites : [];
+    this.rouges = new Map(aMontrer.map((parasite) => [adresse(join(racine, parasite.chemin)).toString(), parasite]));
     this.problemes.clear();
-    for (const parasite of this.parasites.filter(({ aCompiler }) => !aCompiler)) {
+    for (const parasite of aMontrer.filter(({ aCompiler }) => !aCompiler)) {
       const probleme = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 0), `En trop dans le rendu : ${expliquer(parasite)}`, vscode.DiagnosticSeverity.Error);
       probleme.source = 'tdf';
       probleme.code = 'fichier en trop';

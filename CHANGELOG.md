@@ -1,5 +1,12 @@
 # Historique
 
+## 0.3.3
+
+- Page de réglages dans le style de tdf : chaque fonctionnalité se coupe, avec une explication. Bouton engrenage du panneau du fou, ou « tdf: Ouvrir les réglages ».
+- La norminette ne revoit que les fichiers qui ont changé.
+- Mode watch : enregistrer de nouveau arrête le test en cours et repart avec le nouveau code.
+- Corrigé : retester une seule fonction ne fait plus oublier les contrôles du Makefile dans « Prêt à rendre ? ».
+
 ## 0.3.2
 
 - Thème « Nuit des fous », aux couleurs du menu de tdf, et icônes de fichiers en pixels. Les deux sont en option : rien ne change à l'installation.

@@ -98,3 +98,13 @@ test('« aucune fuite » n\'est affirmé que si tdf les a vraiment cherchées', 
   assert.equal(toucheLaMemoire(valgrind.tests[0]!), true);
   assert.equal(toucheLaMemoire(libft.tests[0]!), false);
 });
+
+test('retester une fonction garde les contrôles du Makefile', () => {
+  const titres = (avant: string, partiel: string) =>
+    lireBilan('libft', fusionner(`T\titoa\tok\t1\t0\n${avant}\nEND\n`, `T\titoa\tok\t1\t0\n${partiel}\nEND\n`, new Date(1000))).controles.map(({ titre }) => titre);
+  const avant = 'A\tko\tnorminette 3 : 1 erreur\tft_itoa.c\nA\tok\tMakefile à la racine\t';
+  // tdf ne refait que la norminette : sa nouvelle ligne remplace l'ancienne, et elle seule.
+  assert.deepEqual(titres(avant, 'A\tok\tnorminette 3 : aucune erreur\t').sort(), ['Makefile à la racine', 'norminette 3 : aucune erreur']);
+  // Le make échouait à cause de cette fonction, qui vient de changer : on ne sait plus.
+  assert.deepEqual(titres('A\tok\tMakefile à la racine\t\nA\tko\tmake crée libft.a\tft_itoa.c:15: error', 'A\tok\tnorminette 3 : aucune erreur\t'), ['norminette 3 : aucune erreur']);
+});

@@ -59,16 +59,11 @@ Les tests lancés depuis l'extension ne rapportent ni XP ni Octets pour Libft et
 
 Il faut `bash`, `cc`, `make` et `git`, sur macOS ou Linux, et Python 3.10 ou plus pour la norminette. Sous Windows, ouvre ton projet dans WSL.
 
-### Le thème, si tu veux
+### Les réglages
 
-L'extension contient le thème « Nuit des fous », celui du menu de tdf, et des icônes de fichiers en pixels. Rien n'est activé à l'installation. Dans la palette (`Cmd+Maj+P`) :
+L'engrenage du panneau du fou, ou « tdf: Ouvrir les réglages » dans la palette, ouvre une page où chaque fonctionnalité s'active et se coupe : mode nuit, icônes en pixels, mode watch, boutons, survol, alertes, norminette, fichiers en trop, header 42 (avec ton login) et mise à jour de tdf.
 
-| Commande | Ce qu'elle fait |
-|---|---|
-| tdf: Activer ou désactiver le thème Nuit des fous | Met le thème. Relance-la pour retrouver celui d'avant |
-| tdf: Activer ou désactiver les icônes en pixels | Pareil pour les icônes |
-
-Désactive-les avant de désinstaller l'extension, pour retrouver ton thème d'avant.
+Le mode nuit et les icônes sont coupés à l'installation. Quand tu les coupes, tu retrouves ce que tu avais avant. Pense à les couper avant de désinstaller l'extension.
 
 ## Limites connues sur macOS (tdf 3.9.0)
 
@@ -92,11 +87,13 @@ Le code est recompilé à chaque enregistrement : `Cmd+R` dans la deuxième fen�
 ```text
 src/
 ├── extension.ts     point d'entrée : crée les objets et les commandes
+├── reglages.ts      lire et changer les réglages
 ├── controleur.ts    relie le projet ouvert, tdf et l'affichage
 ├── installateur.ts  installe et met à jour tdf et la norminette
 ├── noyau/           reconnaître un projet, comprendre un .res et la norminette
 ├── tdf/             lancer tdf et la norminette, garder les résultats
 └── ui/              onglet Tests, panneau du fou, boutons, soulignements, header, survol, barre d'état
+    └── reglages/    page de réglages (son style et son script sont dans media/reglages/)
 themes/              couleurs « Nuit des fous » et icônes en pixels
 ressources/
 └── traceur.c        retrouve la ligne des malloc jamais libérés

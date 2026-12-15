@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
+import { changer } from '../reglages.ts';
 
 /**
- * Le thème et les icônes de tdf sont en option : seule une commande de l'étudiant les active.
+ * Le thème et les icônes de tdf sont en option : seul l'étudiant les active.
  * On note ce qu'il avait avant, pour le lui rendre quand il les désactive.
  */
 
@@ -18,21 +19,28 @@ function reglageDuTheme(): string {
   return [Light, HighContrastLight].includes(vscode.window.activeColorTheme.kind) ? 'preferredLightColorTheme' : 'preferredDarkColorTheme';
 }
 
-async function basculer(reglage: string, valeur: string, memoire: vscode.Memento): Promise<void> {
-  const reglages = vscode.workspace.getConfiguration('workbench');
-  const { globalValue, workspaceValue } = reglages.inspect<string>(reglage) ?? {};
-  // Un réglage du projet passe devant celui de l'utilisateur : c'est lui qu'il faut changer.
-  const duProjet = workspaceValue !== undefined;
-  const cible = duProjet ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-  const cle = `avant.${reglage}`;
+function vaut(reglage: string, valeur: string): boolean {
+  return vscode.workspace.getConfiguration('workbench').get(reglage) === valeur;
+}
 
-  if (reglages.get(reglage) === valeur) {
+export function themeActif(): boolean {
+  return vaut(reglageDuTheme(), THEME);
+}
+
+export function iconesActives(): boolean {
+  return vaut('iconTheme', ICONES);
+}
+
+async function basculer(reglage: string, valeur: string, memoire: vscode.Memento): Promise<void> {
+  const cle = `avant.${reglage}`;
+  if (vaut(reglage, valeur)) {
     // Rien de noté : undefined efface le réglage, et VS Code reprend son thème de base.
-    await reglages.update(reglage, memoire.get<string>(cle), cible);
+    await changer('workbench', reglage, memoire.get<string>(cle));
     await memoire.update(cle, undefined);
   } else {
-    await memoire.update(cle, duProjet ? workspaceValue : globalValue);
-    await reglages.update(reglage, valeur, cible);
+    const { globalValue, workspaceValue } = vscode.workspace.getConfiguration('workbench').inspect<string>(reglage) ?? {};
+    await memoire.update(cle, workspaceValue ?? globalValue);
+    await changer('workbench', reglage, valeur);
   }
 }
 

@@ -44,10 +44,10 @@ export interface Dossier {
   situer: (test: Test) => Definition | undefined;
   /** Chemin complet d'un fichier du projet cité par tdf. */
   trouver: (fichier: string) => string | undefined;
-  /** Erreurs de norme par fichier. undefined : la norminette n'est pas là. */
+  /** Erreurs de norme par fichier, ou pourquoi on ne sait pas. */
   /** Faux quand tdf n'a pas pu chercher les fuites sur cette machine. */
   fuitesVerifiees: boolean;
-  norme: ReadonlyMap<string, { nombre: number; ligne: number }> | undefined;
+  norme: ReadonlyMap<string, { nombre: number; ligne: number }> | 'absente' | 'coupée';
   remarques: Remarque[];
   parasites: Parasite[];
   /** Fichiers attendus, mais pas encore dans git. */
@@ -132,15 +132,18 @@ function tests({ bilan, perime, situer, fuitesVerifiees }: Dossier): Rubrique {
 }
 
 function norme({ norme: erreurs, parasites, racine }: Dossier): Rubrique {
+  if (typeof erreurs === 'string') {
+    return rubrique('Norme', [], '', erreurs === 'coupée' ? 'norminette coupée dans les réglages' : 'norminette absente');
+  }
   // Un fichier en trop ne sera pas rendu : sa norme ne compte pas.
   const ignores = new Set(parasites.filter(({ aCompiler }) => !aCompiler).map(({ chemin }) => `${racine}/${chemin}`));
-  const constats = [...(erreurs ?? [])].filter(([chemin]) => !ignores.has(chemin)).map(([chemin, { nombre, ligne }]): Constat => ({
+  const constats = [...erreurs].filter(([chemin]) => !ignores.has(chemin)).map(([chemin, { nombre, ligne }]): Constat => ({
     titre: basename(chemin),
     detail: pluriel(nombre, 'erreur'),
     etat: 'ko',
     lieu: { chemin, ligne },
   }));
-  return rubrique('Norme', constats, 'aucune erreur', erreurs ? undefined : 'norminette absente');
+  return rubrique('Norme', constats, 'aucune erreur');
 }
 
 function enConstats(controles: Controle[], { trouver }: Dossier): Constat[] {

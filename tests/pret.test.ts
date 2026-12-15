@@ -32,7 +32,7 @@ test('prêt seulement quand tout est vérifié et que rien n\'a changé depuis',
   assert.equal(preparer(dossier(PROPRE)).verdict, 'pret');
   assert.equal(preparer(dossier(undefined)).verdict, 'a verifier');
   assert.equal(preparer(dossier(PROPRE, { perime: true })).verdict, 'a verifier');
-  assert.equal(preparer(dossier(PROPRE, { norme: undefined })).verdict, 'a verifier');
+  assert.equal(preparer(dossier(PROPRE, { norme: 'absente' })).verdict, 'a verifier');
   assert.equal(preparer(dossier(PROPRE, { fuitesVerifiees: false })).rubriques[0]!.etat, 'note');
   // Une note n'empêche pas de rendre.
   const avecNotes = preparer(dossier(PROPRE, { git: { nonCommites: ['ft_atoi.c'], nonPousses: 2 } }));

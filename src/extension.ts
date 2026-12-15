@@ -18,6 +18,7 @@ export function activate(contexte: vscode.ExtensionContext): void {
   }
 
   const controleur = new Controleur({
+    extension: contexte.extensionUri,
     journal,
     memoire: contexte.globalState,
     installation: new Installation(),
@@ -40,6 +41,7 @@ export function activate(contexte: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('tdf.installerNorminette', () => controleur.installerNorminette()),
     vscode.commands.registerCommand('tdf.basculerWatch', () => controleur.basculerWatch()),
     vscode.commands.registerCommand('tdf.header42', () => controleur.insererHeader()),
+    vscode.commands.registerCommand('tdf.reglages', () => controleur.ouvrirReglages()),
     vscode.commands.registerCommand('tdf.basculerTheme', () => basculerTheme(contexte.globalState)),
     vscode.commands.registerCommand('tdf.basculerIcones', () => basculerIcones(contexte.globalState)),
     vscode.commands.registerCommand('tdf.voirJournal', () => journal.show()),

@@ -1,15 +1,16 @@
 import { basename } from 'node:path';
 import * as vscode from 'vscode';
+import { changer, estActif, texteDe } from '../reglages.ts';
 import { actualiserHeader, lireHeader, LIGNES_DU_HEADER, nouveauHeader, porteUnHeader, type Identite } from '../noyau/header42.ts';
 
 /** Une autre extension qui fait déjà ce travail : on la laisse faire. */
 const AUTRE_EXTENSION = 'kube.42header';
 
-const PLACE_DU_HEADER = new vscode.Range(0, 0, LIGNES_DU_HEADER, 0);
-
-function reglages(): vscode.WorkspaceConfiguration {
-  return vscode.workspace.getConfiguration('tdf');
+function mailDe(login: string): string {
+  return `${login}@student.42.fr`;
 }
+
+const PLACE_DU_HEADER = new vscode.Range(0, 0, LIGNES_DU_HEADER, 0);
 
 /** Insère le header de 42 dans les nouveaux fichiers et le met à jour à chaque enregistrement. */
 export class Header42 implements vscode.Disposable {
@@ -50,7 +51,7 @@ export class Header42 implements vscode.Disposable {
   }
 
   private get actif(): boolean {
-    return reglages().get('header42', true) && !vscode.extensions.getExtension(AUTRE_EXTENSION);
+    return estActif('header42') && !vscode.extensions.getExtension(AUTRE_EXTENSION);
   }
 
   private misesAJour(document: vscode.TextDocument): vscode.TextEdit[] {
@@ -91,10 +92,15 @@ export class Header42 implements vscode.Disposable {
 
   /** Dans l'ordre : les réglages, les headers déjà écrits dans le projet, puis la session de l'école. */
   private identite(): Identite | undefined {
-    const login = reglages().get('login', '').trim();
+    const login = texteDe('login');
     if (login) {
-      return { login, mail: reglages().get('email', '').trim() || `${login}@student.42.fr` };
+      return { login, mail: texteDe('email') || mailDe(login) };
     }
+    return this.identiteTrouvee();
+  }
+
+  /** Ce que le header utilise quand l'étudiant n'a rien réglé. */
+  identiteTrouvee(): Identite | undefined {
     const { USER, MAIL } = process.env;
     return this.identiteDuProjet() ?? (USER && MAIL ? { login: USER, mail: MAIL } : undefined);
   }
@@ -102,13 +108,13 @@ export class Header42 implements vscode.Disposable {
   private async demander(): Promise<Identite | undefined> {
     const login = (await vscode.window.showInputBox({ prompt: 'Ton login 42, pour le header', ignoreFocusOut: true }))?.trim();
     const mail = login && (await vscode.window.showInputBox({
-      prompt: 'Ton mail 42', value: `${login}@student.42.fr`, ignoreFocusOut: true,
+      prompt: 'Ton mail 42', value: mailDe(login), ignoreFocusOut: true,
     }))?.trim();
     if (!login || !mail) {
       return undefined;
     }
-    await reglages().update('login', login, vscode.ConfigurationTarget.Global);
-    await reglages().update('email', mail, vscode.ConfigurationTarget.Global);
+    await changer('tdf', 'login', login);
+    await changer('tdf', 'email', mail);
     return { login, mail };
   }
 }

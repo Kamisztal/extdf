@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync } from 'node:fs';
+import { chmodSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { aSouligner, indiceDeColonne, lireRapport } from '../src/noyau/norme.ts';
@@ -45,4 +45,22 @@ test('lance la norminette : code 1 est un résultat, le reste une panne', async 
 
   poser('echo "cassée" >&2 ; exit 1');
   await assert.rejects(norminette.verifier(['/p/t.c']), /cassée/);
+});
+
+test('la norminette ne revoit que les fichiers changés', async (t) => {
+  const racine = dossierTemporaire(t);
+  const [a, b, lances] = ['a.c', 'b.c', 'lances'].map((nom) => join(racine, nom)) as [string, string, string];
+  ecrire(racine, {
+    'a.c': 'a', 'b.c': 'b',
+    // Note les fichiers reçus, puis les déclare tous propres.
+    'bin/norminette': `#!/bin/sh\nshift 2\necho "$*" >> ${lances}\nprintf '{"files":['\nvirgule=\nfor f; do printf '%s{"path":"%s","errors":[]}' "$virgule" "$f"; virgule=,; done\nprintf ']}'\n`,
+  });
+  chmodSync(join(racine, 'bin/norminette'), 0o755);
+  const norminette = new Norminette(join(racine, 'ext'), [join(racine, 'bin')]);
+
+  assert.equal((await norminette.verifier([a, b])).length, 2);
+  assert.equal((await norminette.verifier([a, b])).length, 2);
+  ecrire(racine, { 'b.c': 'changé' });
+  assert.deepEqual((await norminette.verifier([a, b])).map(({ chemin }) => chemin).sort(), [a, b]);
+  assert.deepEqual(readFileSync(lances, 'utf8').trim().split('\n'), [`${a} ${b}`, b]);
 });

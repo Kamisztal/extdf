@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { relire, type Remarque, type Source } from '../noyau/relecture.ts';
 import type { Module } from '../noyau/projet.ts';
+import { estActif } from '../reglages.ts';
 import { adresse, cheminReel } from './chemins.ts';
 
 /** Souligne les fonctions interdites et les prototypes faux, pendant que l'étudiant écrit. */
@@ -14,7 +15,8 @@ export class Relecture implements vscode.Disposable {
     this.remarques = module ? relire(module, sources) : [];
 
     const parFichier = new Map<string, vscode.Diagnostic[]>();
-    for (const remarque of this.remarques) {
+    // Coupé, on ne souligne plus rien. « Prêt à rendre ? » garde les remarques.
+    for (const remarque of estActif('relecture') ? this.remarques : []) {
       const { chemin, ligne, debut, fin, genre } = remarque;
       const probleme = new vscode.Diagnostic(new vscode.Range(ligne, debut, ligne, fin), remarque.message, vscode.DiagnosticSeverity.Warning);
       probleme.source = 'tdf';

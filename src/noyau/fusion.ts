@@ -24,12 +24,27 @@ function reprendre(contenu: string, genre: string, refaites = new Set<string>())
   return contenu.split('\n').filter((ligne) => ligne.startsWith(`${genre}\t`) && !refaites.has(ligne.split('\t')[1] ?? ''));
 }
 
+const NORMINETTE = /^A\t\w+\tnorminette\b/;
+
+/**
+ * Les contrôles du rendu à garder après avoir retesté quelques fonctions : tdf n'a refait que la norminette.
+ * Si l'un d'eux accusait une de ces fonctions, il n'est plus sûr, et les suivants en dépendent : on oublie tout.
+ */
+function auditAGarder(precedent: string, partiel: string, refaites: ReadonlySet<string>): string[] {
+  const nouveau = reprendre(partiel, 'A');
+  if (nouveau.some((ligne) => !NORMINETTE.test(ligne))) {
+    return [];
+  }
+  const ancien = reprendre(precedent, 'A').filter((ligne) => nouveau.length === 0 || !NORMINETTE.test(ligne));
+  const accuse = (ligne: string) => ligne.startsWith('A\tko\t') && [...refaites].some((nom) => ligne.includes(`ft_${nom}.c`));
+  return ancien.some(accuse) ? [] : ancien;
+}
+
 export function fusionner(precedent: string, partiel: string, date: Date): string {
   const anciens = lignesPar(precedent, 'T');
   const dates = lignesPar(precedent, 'V');
   const lignes: string[] = [];
   const refaites = new Set<string>();
-  const audit = /^A\t/m.test(partiel) ? [] : reprendre(precedent, 'A');
 
   for (const ligne of partiel.split('\n')) {
     const laissee = NON_SELECTIONNEE.exec(ligne)?.[1];
@@ -41,7 +56,7 @@ export function fusionner(precedent: string, partiel: string, date: Date): strin
         refaites.add(nom);
         dates.set(nom, `V\t${nom}\t${date.getTime()}`);
       } else if (ligne === 'END') {
-        lignes.push(...audit, ...reprendre(precedent, 'M', refaites), ...dates.values());
+        lignes.push(...auditAGarder(precedent, partiel, refaites), ...reprendre(precedent, 'M', refaites), ...dates.values());
       }
       lignes.push(ligne);
     }

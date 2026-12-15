@@ -2,7 +2,7 @@
   "name": "tdf-vscode",
   "displayName": "Le testeur des fous",
   "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap fonction par fonction, avec les erreurs et la norme soulignées dans ton code.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "publisher": "tdf-vscode",
   "private": true,
   "license": "MIT",
@@ -103,6 +103,12 @@
         "category": "tdf"
       },
       {
+        "command": "tdf.reglages",
+        "title": "Ouvrir les réglages",
+        "category": "tdf",
+        "icon": "$(settings-gear)"
+      },
+      {
         "command": "tdf.voirJournal",
         "title": "Voir le journal",
         "category": "tdf"
@@ -119,6 +125,11 @@
           "command": "tdf.lancerTests",
           "when": "view == tdf.pret || view == tdf.memoire",
           "group": "navigation@1"
+        },
+        {
+          "command": "tdf.reglages",
+          "when": "view == tdf.pret",
+          "group": "navigation@2"
         }
       ]
     },
@@ -151,6 +162,31 @@
           "type": "boolean",
           "default": true,
           "description": "Insérer le header 42 dans les nouveaux fichiers et le mettre à jour à chaque enregistrement."
+        },
+        "tdf.boutons": {
+          "type": "boolean",
+          "default": true,
+          "description": "Afficher l'état du test et « Relancer » au-dessus des fonctions."
+        },
+        "tdf.survol": {
+          "type": "boolean",
+          "default": true,
+          "description": "Au survol d'une fonction du sujet : ce qu'elle doit faire, et les cas qui échouent."
+        },
+        "tdf.alertes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Prévenir quand une fonction qui marchait ne marche plus."
+        },
+        "tdf.relecture": {
+          "type": "boolean",
+          "default": true,
+          "description": "Souligner les fonctions interdites et les prototypes faux pendant la frappe."
+        },
+        "tdf.fichiersEnTrop": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mettre en rouge dans l'explorateur les fichiers à ne pas rendre."
         },
         "tdf.login": {
           "type": "string",

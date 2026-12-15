@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { decrire, responsable } from '../noyau/fuites.ts';
 import { estDans } from '../noyau/projet.ts';
 import { FICHES } from '../noyau/sujet.ts';
+import { estActif } from '../reglages.ts';
 import { cheminReel } from './chemins.ts';
 import { echapper } from './presentation.ts';
 import type { Vue } from './vue.ts';
@@ -19,6 +20,9 @@ export class Survol implements vscode.HoverProvider, vscode.Disposable {
   }
 
   provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
+    if (!estActif('survol')) {
+      return undefined;
+    }
     const place = document.getWordRangeAtPosition(position, /\w+/);
     const nom = place && document.getText(place);
     const fiche = nom && FICHES.get(nom);

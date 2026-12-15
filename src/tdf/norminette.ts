@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { accessSync, constants, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { accessSync, constants, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -21,6 +22,14 @@ function executable(fichier: string): boolean {
   }
 }
 
+function empreinte(fichier: string): string | undefined {
+  try {
+    return createHash('sha1').update(readFileSync(fichier)).digest('hex');
+  } catch {
+    return undefined;
+  }
+}
+
 interface EchecDeCommande {
   code?: number | string;
   stdout?: string;
@@ -31,6 +40,8 @@ interface EchecDeCommande {
 export class Norminette {
   private readonly dossier: string;
   private readonly chemins: string[];
+  /** Dernier rapport de chaque fichier, valable tant que son contenu ne change pas. */
+  private readonly connus = new Map<string, { empreinte: string; rapport: FichierVerifie }>();
 
   constructor(dossier = join(DOSSIER_EXTENSION, 'norminette'), chemins?: string[]) {
     this.dossier = dossier;
@@ -64,14 +75,31 @@ export class Norminette {
       }
       throw new Error((erreur as EchecDeCommande).stderr?.trim().split('\n').at(-1) || String(erreur), { cause: erreur });
     }
+    // Une autre version peut avoir d'autres règles.
+    this.connus.clear();
   }
 
+  /** Ne relance la norminette que sur les fichiers qui ont changé. */
   async verifier(fichiers: string[], signal?: AbortSignal): Promise<FichierVerifie[]> {
     const commande = this.trouver();
-    if (!commande || fichiers.length === 0) {
+    if (!commande) {
       return [];
     }
-    return lireRapport(await this.lancer(commande, fichiers, signal));
+    const avant = new Map(fichiers.map((fichier) => [fichier, empreinte(fichier)]));
+    const changes = fichiers.filter((fichier) => {
+      const contenu = avant.get(fichier);
+      return contenu === undefined || this.connus.get(fichier)?.empreinte !== contenu;
+    });
+    const nouveaux = changes.length > 0 ? lireRapport(await this.lancer(commande, changes, signal)) : [];
+    for (const rapport of nouveaux) {
+      const contenu = avant.get(rapport.chemin);
+      // Un fichier modifié pendant la vérification sera vérifié de nouveau.
+      if (contenu !== undefined && empreinte(rapport.chemin) === contenu) {
+        this.connus.set(rapport.chemin, { empreinte: contenu, rapport });
+      }
+    }
+    const relances = new Set(changes);
+    return [...nouveaux, ...fichiers.filter((fichier) => !relances.has(fichier)).map((fichier) => this.connus.get(fichier)!.rapport)];
   }
 
   private async lancer(commande: string, fichiers: string[], signal?: AbortSignal): Promise<string> {

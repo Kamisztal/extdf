@@ -9,6 +9,7 @@ import { lireHeader, type Identite } from './noyau/header42.ts';
 import { FONCTIONS_LIBFT } from './noyau/libft.ts';
 import { preparer } from './noyau/pret.ts';
 import { estDans, NOMS, projetDans, projetDuFichier, type Projet } from './noyau/projet.ts';
+import { changer, estActif } from './reglages.ts';
 import { message, signaler, type Services } from './services.ts';
 import { version, type Testeur } from './tdf/installation.ts';
 import { lancerTests, TestsArretes } from './tdf/lanceur.ts';
@@ -22,6 +23,7 @@ import { Norme } from './ui/norme.ts';
 import { OngletTests, type Demande } from './ui/ongletTests.ts';
 import { PanneauPret } from './ui/pret.ts';
 import { Problemes } from './ui/problemes.ts';
+import { PageDeReglages, type Constats } from './ui/reglages/panneau.ts';
 import { Relecture } from './ui/relecture.ts';
 import { Rendu } from './ui/rendu.ts';
 import { Survol } from './ui/survol.ts';
@@ -63,6 +65,7 @@ export class Controleur implements vscode.Disposable {
     () => this.identiteDuProjet(),
   );
   private readonly rendu: Rendu;
+  private readonly reglages: PageDeReglages;
   private readonly onglet = new OngletTests((demande) => this.lancer(demande));
   private readonly abonnements: vscode.Disposable[];
   private projet: Projet | undefined;
@@ -78,9 +81,11 @@ export class Controleur implements vscode.Disposable {
     this.installateur = new Installateur(services, () => this.course !== undefined || this.terminal.ouvert);
     this.norme = new Norme(services.norminette, services.journal);
     this.rendu = new Rendu(services.journal);
+    this.reglages = new PageDeReglages(services.extension, services.memoire, () => this.constats());
     this.abonnements = [
       this.installateur, this.norme, this.barre, this.terminal, this.boutons, this.problemes, this.onglet,
       this.survol, this.relecture, this.rendu, this.header, this.panneauPret, this.panneauMemoire,
+      this.reglages,
     ];
   }
 
@@ -91,6 +96,7 @@ export class Controleur implements vscode.Disposable {
       this.installateur.surChangement(() => {
         this.rafraichir();
         void this.norme.ouvrir(this.projet, true);
+        this.reglages.actualiser();
       }),
       vscode.window.onDidChangeActiveTextEditor(() => this.changerDeProjet()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.changerDeProjet()),
@@ -116,6 +122,9 @@ export class Controleur implements vscode.Disposable {
       vscode.workspace.onDidChangeConfiguration((changement) => {
         if (changement.affectsConfiguration('tdf')) {
           this.rafraichir();
+          void this.rendu.relire(this.projet);
+        }
+        if (changement.affectsConfiguration('tdf.norminette')) {
           void this.norme.ouvrir(this.projet, true);
         }
       }),
@@ -142,8 +151,7 @@ export class Controleur implements vscode.Disposable {
     // L'étudiant passe avant le mode watch, qui reprendra après.
     const course = this.course;
     if (course?.auto) {
-      course.fonctions?.forEach((nom) => this.aRetester.add(nom));
-      course.arret.abort();
+      this.reporter(course);
       await course.fin;
     }
     const projet = this.projet;
@@ -209,7 +217,7 @@ export class Controleur implements vscode.Disposable {
       // Un code à moitié écrit ne compile pas : ce n'est pas une régression.
       casses = casses.filter((nom) => this.vue?.test(nom)?.type !== 'COMPIL');
     }
-    if (casses.length > 0) {
+    if (casses.length > 0 && estActif('alertes')) {
       await this.alerter(casses);
     }
   }
@@ -251,7 +259,8 @@ export class Controleur implements vscode.Disposable {
     const place = new vscode.Position(definition.ligne, colonne);
     editeur.selection = new vscode.Selection(place, place);
     editeur.revealRange(new vscode.Range(place, place), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
-    await vscode.commands.executeCommand('editor.action.showHover');
+    // Sans la bulle, le détail est dans les résultats de l'onglet Tests.
+    await vscode.commands.executeCommand(estActif('survol') ? 'editor.action.showHover' : 'workbench.panel.testResults.view.focus');
   }
 
   async ouvrirTesteur(): Promise<void> {
@@ -272,6 +281,10 @@ export class Controleur implements vscode.Disposable {
 
   mettreAJour(): Promise<void> {
     return this.installateur.mettreAJour();
+  }
+
+  ouvrirReglages(): void {
+    this.reglages.ouvrir();
   }
 
   insererHeader(): Promise<void> {
@@ -316,18 +329,24 @@ export class Controleur implements vscode.Disposable {
 
   // ── Mode watch ───────────────────────────────────────────────
 
-  private get watchActif(): boolean {
-    return vscode.workspace.getConfiguration('tdf').get('watch', true);
+  basculerWatch(): Promise<void> {
+    return changer('tdf', 'watch', !estActif('watch'));
   }
 
-  async basculerWatch(): Promise<void> {
-    await vscode.workspace.getConfiguration('tdf').update('watch', !this.watchActif, vscode.ConfigurationTarget.Global);
+  /** Arrête un test du mode watch. Ses fonctions repassent dans la file. */
+  private reporter(course: Course): void {
+    course.fonctions?.forEach((nom) => this.aRetester.add(nom));
+    course.arret.abort();
   }
 
   private surveillerFonction(chemin: string): void {
     const nom = basename(chemin, '.c');
-    if (this.watchActif && this.projet?.module === 'libft' && chemin.endsWith('.c') && FONCTIONS_LIBFT.includes(nom)) {
+    if (estActif('watch') && this.projet?.module === 'libft' && chemin.endsWith('.c') && FONCTIONS_LIBFT.includes(nom)) {
       this.aRetester.add(nom);
+      // Ce test porte sur l'ancien code : inutile de l'attendre.
+      if (this.course?.auto && this.course.fonctions?.includes(nom)) {
+        this.reporter(this.course);
+      }
       this.retesterBientot();
     }
   }
@@ -348,7 +367,7 @@ export class Controleur implements vscode.Disposable {
     }
     const fonctions = [...this.aRetester].filter((nom) => this.vue?.definitions.has(nom));
     this.aRetester.clear();
-    if (projet?.module === 'libft' && testeur && this.watchActif && fonctions.length > 0) {
+    if (projet?.module === 'libft' && testeur && estActif('watch') && fonctions.length > 0) {
       await this.courir(testeur, projet, () => Promise.resolve(fonctions), { auto: true });
     }
   }
@@ -411,6 +430,18 @@ export class Controleur implements vscode.Disposable {
     if (this.projet && this.norme.active) {
       await this.installateur.proposerNorminette();
     }
+  }
+
+  private constats(): Constats {
+    const testeur = this.installateur.testeur();
+    const identite = this.header.identiteTrouvee();
+    return {
+      trouves: { login: identite?.login, email: identite?.mail },
+      infos: [
+        testeur ? `tdf ${version(testeur)}, ${testeur.gere ? 'installé par l\'extension' : `dans ${testeur.racine}`}` : 'tdf n\'est pas installé',
+        this.services.norminette.trouver() ? 'Norminette installée' : 'Norminette pas installée',
+      ],
+    };
   }
 
   // ── Projet et affichage ──────────────────────────────────────
@@ -557,7 +588,7 @@ export class Controleur implements vscode.Disposable {
       situer: (test) => vue.endroit(test) ?? vue.definitions.get(test.nom),
       trouver: (nom) => vue.fichiers.find(({ chemin }) => basename(chemin) === nom)?.chemin ?? [join(racine, nom)].find(existsSync),
       fuitesVerifiees: !vue.bilan || fuitesVerifiees(vue.bilan, process.platform === 'darwin'),
-      norme: this.norme.active && this.services.norminette.trouver() ? this.norme.erreurs : undefined,
+      norme: !this.norme.active ? 'coupée' : this.services.norminette.trouver() ? this.norme.erreurs : 'absente',
       remarques: this.relecture.remarques,
       parasites,
       oublies,
@@ -590,6 +621,6 @@ export class Controleur implements vscode.Disposable {
       score: this.vue.score,
       perime: this.vue.perime,
     };
-    this.barre.afficher(etat, this.services.maison.daltonien, this.vue?.projet.module === 'libft' ? this.watchActif : undefined);
+    this.barre.afficher(etat, this.services.maison.daltonien, this.vue?.projet.module === 'libft' ? estActif('watch') : undefined);
   }
 }

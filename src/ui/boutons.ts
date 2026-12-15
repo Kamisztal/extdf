@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { ligneDeDefinition } from '../noyau/code.ts';
 import { FONCTIONS_LIBFT } from '../noyau/libft.ts';
 import { estDans, type Module } from '../noyau/projet.ts';
+import { estActif } from '../reglages.ts';
 import { cheminReel } from './chemins.ts';
 import type { Vue } from './vue.ts';
 import { libelle, messages, PAS_TESTABLE } from './vueTest.ts';
@@ -32,7 +33,7 @@ export class Boutons implements vscode.CodeLensProvider, vscode.Disposable {
   provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[] {
     const vue = this.vue;
     const chemin = cheminReel(document.uri);
-    if (!vue || !chemin || !estDans(chemin, vue.projet.chemin)) {
+    if (!estActif('boutons') || !vue || !chemin || !estDans(chemin, vue.projet.chemin)) {
       return [];
     }
     const { module } = vue.projet;

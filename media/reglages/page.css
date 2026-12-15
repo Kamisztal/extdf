@@ -1,0 +1,104 @@
+/* Les couleurs du thème « nuit » de tdf (moteur/save.c), quel que soit le thème de VS Code. */
+:root {
+  --fond: #0c0d18;
+  --sol: #1c2034;
+  --mur: #465aa0;
+  --texte: #e1e6f5;
+  --pale: #9aa1bd;
+  --bleu: #78c8ff;
+  --violet: #c878ff;
+  --vert: #5fe68c;
+  --rouge: #ff8787;
+  --jaune: #ffd23c;
+  --choisi: #27384f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font: 13px/1.5 var(--vscode-editor-font-family, monospace);
+}
+
+main {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 36px 24px 48px;
+}
+
+/* Ciel */
+#ciel { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#ciel span { position: absolute; color: #6e748c; opacity: .35; animation: scintiller 7s infinite; }
+@keyframes scintiller { 50% { opacity: .1; } }
+
+/* En-tête */
+header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 24px; margin: 0 14px 12px 22px; }
+header .titre { width: 100%; max-width: 440px; }
+header .fou { width: 104px; image-rendering: pixelated; grid-row: span 2; }
+h1 { margin: 14px 0 0; color: var(--violet); font-size: 14px; font-weight: normal; letter-spacing: .6em; text-transform: uppercase; }
+h2 { margin: 30px 0 6px 22px; color: var(--jaune); font-size: 13px; font-weight: normal; letter-spacing: .08em; text-transform: uppercase; }
+
+/* Une option : toute la ligne se clique, comme une ligne du menu de tdf. */
+.ligne, .champ {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  padding: 9px 14px 9px 22px;
+}
+.ligne { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ligne::before { content: '▶'; position: absolute; left: 5px; top: 10px; color: var(--violet); font-size: 10px; line-height: 20px; opacity: 0; }
+.ligne:hover, .ligne:focus-visible { background: var(--choisi); outline: none; }
+.ligne:hover::before, .ligne:focus-visible::before { opacity: 1; }
+.ligne:hover .nom, .ligne:focus-visible .nom { color: var(--violet); }
+.ligne:focus-visible { box-shadow: inset 2px 0 var(--violet); }
+.textes { flex: 1; }
+.nom { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+.explication { display: block; color: var(--pale); }
+
+/* Interrupteur carré, comme les pixels de tdf. Le mot évite de ne compter que sur la couleur. */
+.interrupteur { position: relative; flex: none; width: 66px; height: 24px; border: 2px solid var(--pale); color: var(--pale); font-size: 11px; line-height: 20px; }
+.interrupteur::before { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; background: var(--pale); transition: left .12s steps(4); }
+.interrupteur::after { content: 'NON'; position: absolute; right: 8px; }
+[aria-checked='true'] .interrupteur { border-color: var(--vert); color: var(--vert); background: #1c3b33; }
+[aria-checked='true'] .interrupteur::before { left: 45px; background: var(--vert); }
+[aria-checked='true'] .interrupteur::after { content: 'OUI'; right: auto; left: 10px; }
+
+/* Aperçus */
+.apercu { display: inline-flex; gap: 5px; }
+.apercu i { width: 12px; height: 12px; }
+.apercu img { width: 16px; height: 16px; }
+.bleu { background: var(--bleu); }
+.violet { background: var(--violet); }
+.vert { background: var(--vert); }
+.jaune { background: var(--jaune); }
+.rose { background: #ff78c8; }
+
+/* Login et mail */
+.champ { flex-wrap: wrap; gap: 0 16px; padding-block: 5px; }
+.champ .nom { width: 48px; font-size: 13px; }
+.champ input { flex: 1; min-width: 180px; padding: 5px 8px; border: 2px solid var(--mur); border-radius: 0; background: var(--sol); color: var(--texte); font: inherit; }
+.champ input:focus { border-color: var(--violet); outline: none; }
+.champ input::placeholder { color: var(--pale); }
+.champ input[aria-invalid='true'] { border-color: var(--rouge); }
+.refus { flex-basis: 100%; padding-left: 64px; color: var(--rouge); }
+
+/* Outils */
+#infos { margin: 8px 0 14px 22px; color: var(--pale); white-space: pre-line; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 22px; }
+.action { padding: 4px 12px; border: 0; background: #3c5f82; color: #fff; font: inherit; cursor: pointer; }
+.action:hover, .action:focus-visible { background: var(--violet); color: var(--fond); outline: none; }
+footer { margin: 36px 0 0 22px; color: var(--pale); }
+
+@media (max-width: 520px) {
+  header .fou { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ciel span { animation: none; }
+  .interrupteur::before { transition: none; }
+}

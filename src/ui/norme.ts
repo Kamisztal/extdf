@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { fichiersDeCode } from '../noyau/code.ts';
 import { aSouligner, type ErreurDeNorme } from '../noyau/norme.ts';
 import type { Projet } from '../noyau/projet.ts';
+import { estActif } from '../reglages.ts';
 import type { Norminette } from '../tdf/norminette.ts';
 import { adresse } from './chemins.ts';
 
@@ -43,7 +44,7 @@ export class Norme implements vscode.Disposable {
   }
 
   get active(): boolean {
-    return vscode.workspace.getConfiguration('tdf').get('norminette', true);
+    return estActif('norminette');
   }
 
   /** Vérifie tout le projet s'il vient de changer, ou si `force` est vrai. */

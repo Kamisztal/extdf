@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { estActif, texteDe } from './reglages.ts';
 import { message, signaler, type Services } from './services.ts';
 import { version, type Testeur } from './tdf/installation.ts';
 
@@ -107,8 +108,7 @@ export class Installateur implements vscode.Disposable {
   /** Une fois par jour, en arrière-plan. */
   async mettreAJourSiBesoin(testeur: Testeur): Promise<void> {
     const { memoire, journal } = this.services;
-    const auto = vscode.workspace.getConfiguration('tdf').get('miseAJourAuto', true);
-    if (!auto || !testeur.gere || Date.now() - memoire.get(CLE_MISE_A_JOUR, 0) < JOUR || this.occupe()) {
+    if (!estActif('miseAJourAuto') || !testeur.gere || Date.now() - memoire.get(CLE_MISE_A_JOUR, 0) < JOUR || this.occupe()) {
       return;
     }
     try {
@@ -158,7 +158,7 @@ export class Installateur implements vscode.Disposable {
   // ── Outils ───────────────────────────────────────────────────
 
   private reglage(): string {
-    return vscode.workspace.getConfiguration('tdf').get('dossierTesteur', '').trim();
+    return texteDe('dossierTesteur');
   }
 
   /** Pose la question une seule fois dans la vie de l'extension. */
