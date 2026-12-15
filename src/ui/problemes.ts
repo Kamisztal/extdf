@@ -24,7 +24,7 @@ function lien({ chemin, ligne }: Definition, texte: string): vscode.DiagnosticRe
   return new vscode.DiagnosticRelatedInformation(new vscode.Location(adresse(chemin), new vscode.Position(ligne, 0)), texte);
 }
 
-const { Error: ERREUR, Warning: AVERTISSEMENT } = vscode.DiagnosticSeverity;
+const { Error: ERREUR, Warning: AVERTISSEMENT, Information: INFORMATION } = vscode.DiagnosticSeverity;
 
 /** Souligne la ligne exacte quand on la connaît : comportement indéfini, plantage, compilation, fuite. */
 export class Problemes implements vscode.Disposable {
@@ -48,12 +48,17 @@ export class Problemes implements vscode.Disposable {
     this.collection.dispose();
   }
 
+  /** Rouge pour une fonction qui marchait, bleu discret tant qu'elle est en chantier. */
+  private gravite(vue: Vue, test: Test): vscode.DiagnosticSeverity {
+    return vue.enChantier(test) ? INFORMATION : ERREUR;
+  }
+
   private echec(vue: Vue, test: Test): [string, vscode.Diagnostic][] {
     const endroit = test.type === 'FUITE' ? undefined : vue.endroit(test);
     if (!endroit) {
       return [];
     }
-    const principal = souligner(endroit, [test.nom, ...test.details].join('\n'), ERREUR, test.type);
+    const principal = souligner(endroit, [test.nom, ...test.details].join('\n'), this.gravite(vue, test), test.type);
     // Pour un plantage, ASan dit aussi où le bloc a été réservé et libéré.
     const blocs = lieuxDuPlantage(test).slice(1).flatMap(({ role, ...position }) => {
       const lieu = vue.lieu(position, test.nom);
@@ -65,7 +70,7 @@ export class Problemes implements vscode.Disposable {
       ...blocs
         .filter(({ lieu }) => lieu.chemin !== endroit.chemin || lieu.ligne !== endroit.ligne)
         .map(({ role, lieu }) => {
-          const second = souligner(lieu, `${test.nom} : ${role}, puis ${test.details[0] ?? 'plantage'}`, AVERTISSEMENT, test.type);
+          const second = souligner(lieu, `${test.nom} : ${role}, puis ${test.details[0] ?? 'plantage'}`, vue.enChantier(test) ? INFORMATION : AVERTISSEMENT, test.type);
           second[1].relatedInformation = [lien(endroit, 'plante ici')];
           return second;
         }),
@@ -79,7 +84,7 @@ export class Problemes implements vscode.Disposable {
       if (!lieu) {
         return [];
       }
-      const probleme = souligner(lieu, `${test.nom} : la mémoire réservée ici fuit\n${decrire(fuite)}`, ERREUR, 'FUITE');
+      const probleme = souligner(lieu, `${test.nom} : la mémoire réservée ici fuit\n${decrire(fuite)}`, this.gravite(vue, test), 'FUITE');
       probleme[1].relatedInformation = fuite.appels
         .filter((appel) => appel !== coupable)
         .flatMap((appel) => {

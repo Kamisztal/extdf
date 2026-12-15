@@ -14,14 +14,15 @@ Au-dessus de chaque fonction de ta Libft :
 |---|---|
 | 🃏 Tester | Teste cette fonction, en quelques secondes |
 | ✅ OK | Elle passe |
-| ❌ UB, ❌ FAUX... | Un clic ouvre le détail, avec l'attendu et l'obtenu quand tdf les donne |
+| 🚧 En chantier | Elle n'a encore jamais réussi ses tests. Un clic montre les cas qui manquent |
+| ❌ UB, ❌ FAUX... | Elle marchait et ne marche plus. Un clic ouvre le détail |
 | Relancer | Reteste cette fonction, et celles qui s'en servent |
 | ... · modifié depuis | Ce résultat date d'avant ta dernière modification |
 
 Pour ft_printf, get_next_line et push_swap, le bouton est sur la fonction principale et relance tout le projet.
 
-- **En rouge, pendant que tu écris** : les fonctions interdites par le sujet et les prototypes faux, dans les `.c` et les `.h`.
-- **En rouge, après un test** : la ligne accusée par tdf (comportement indéfini, plantage, compilation), et le `malloc` jamais libéré. Le soulignement part dès que tu enregistres une modification, car la ligne a pu bouger.
+- **En orange, pendant que tu écris** : les fonctions interdites par le sujet et les prototypes faux, dans les `.c` et les `.h`.
+- **En rouge, après un test** (en bleu si la fonction est en chantier) : la ligne accusée par tdf (comportement indéfini, plantage, compilation), et le `malloc` jamais libéré. Le soulignement part dès que tu enregistres une modification, car la ligne a pu bouger.
 - **En jaune** : les erreurs de norme, vérifiées à l'ouverture du projet et à chaque enregistrement. L'extension se sert de ta norminette, ou propose d'installer la sienne.
 - **Une alerte** te prévient quand une fonction qui passait ne passe plus.
 
@@ -101,7 +102,7 @@ ressources/
 
 Sans son interface, tdf n'écrit ni `libft.res` ni `printf.res`. C'est pour cela que l'extension les prend à la source et garde sa propre copie, par projet, dans `~/.tdf-vscode/resultats`. Elle n'écrit jamais dans `~/.testeur_des_fous`.
 
-Quand tu testes quelques fonctions seulement (`run.sh libft atoi`), `noyau/fusion.ts` range leur résultat dans le dernier score complet et note leur date sur une ligne `V`.
+Quand tu testes quelques fonctions seulement (`run.sh libft atoi`), `noyau/fusion.ts` range leur résultat dans le dernier score complet et note leur date sur une ligne `V`. Les lignes `O` retiennent les fonctions qui ont déjà réussi une fois : les autres sont « en chantier ».
 
 Deux ajouts de l'extension dans sa copie du résultat de la Libft :
 

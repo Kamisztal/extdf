@@ -48,7 +48,7 @@ export class Survol implements vscode.HoverProvider, vscode.Disposable {
     }
     const test = vue.test(nom);
     const arguments_ = encodeURIComponent(JSON.stringify([nom]));
-    const blocs = ['---', `${libelle(test, vue.estModifie(nom))} · [Tester](command:tdf.lancerFonction?${arguments_})`];
+    const blocs = ['---', `${libelle(test, { modifie: vue.estModifie(nom), enChantier: !!test && vue.enChantier(test) })} · [Tester](command:tdf.lancerFonction?${arguments_})`];
     if (test?.etat !== 'echec' || test.fauteDuTesteur) {
       return blocs;
     }

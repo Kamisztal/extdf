@@ -51,7 +51,8 @@ test('messages : le contexte d\'abord, puis une comparaison par contrôle raté'
   assert.equal(messages({ ...rate, details: ['itoa(0) = "", attendu "0"'] }).length, 1);
   const ub = { ...rate, type: 'UB', details: ['ft_atoi.c:34:18: runtime error: signed integer overflow', 'pendant : atoi("9")'] };
   assert.deepEqual(messages(ub), [{ texte: 'UB ligne 34 : signed integer overflow\npendant : atoi("9")' }]);
-  assert.equal(libelle(rate, true), '❌ FAUX · modifié depuis');
-  assert.equal(libelle({ ...rate, fauteDuTesteur: true }, true), '⚠️ Pas testable ici');
-  assert.equal(libelle(undefined, false), '🃏 Pas encore testé');
+  assert.equal(libelle(rate, { modifie: true, enChantier: false }), '❌ FAUX · modifié depuis');
+  assert.equal(libelle(rate, { modifie: false, enChantier: true }), '🚧 En chantier');
+  assert.equal(libelle({ ...rate, fauteDuTesteur: true }, { modifie: true, enChantier: false }), '⚠️ Pas testable ici');
+  assert.equal(libelle(undefined, { modifie: false, enChantier: false }), '🃏 Pas encore testé');
 });

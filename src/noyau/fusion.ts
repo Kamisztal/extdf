@@ -49,6 +49,24 @@ export function fusionner(precedent: string, partiel: string, date: Date): strin
   return lignes.join('\n');
 }
 
+/** Fonctions de la Libft qui ont réussi leurs tests, dans ce résultat ou un jour d'avant (lignes O). */
+export function dejaReussies(contenu: string): Set<string> {
+  const maintenant = [...lignesPar(contenu, 'T')].filter(([, ligne]) => /^T\t[^\t]+\t(ok|warn)\t/.test(ligne)).map(([nom]) => nom);
+  return new Set([...lignesPar(contenu, 'O').keys(), ...maintenant].map((nom) => `ft_${nom}`));
+}
+
+/**
+ * Recopie dans `contenu` la liste des fonctions qui ont déjà réussi, une par ligne à nous : O <nom>.
+ * Sans elle, on ne saurait plus distinguer une fonction cassée d'une fonction jamais finie.
+ */
+export function retenirLesReussites(precedent: string, contenu: string): string {
+  const noms = new Set([...dejaReussies(precedent), ...dejaReussies(contenu)].map((nom) => nom.replace(/^ft_/, '')));
+  const lignes = contenu.split('\n').filter((ligne) => !ligne.startsWith('O\t'));
+  const fin = lignes.lastIndexOf('END');
+  lignes.splice(fin < 0 ? lignes.length : fin, 0, ...[...noms].sort().map((nom) => `O\t${nom}`));
+  return lignes.join('\n');
+}
+
 /** Fonctions retestées seules depuis le dernier test complet. */
 export function retestees(contenu: string): Map<string, Date> {
   return new Map(

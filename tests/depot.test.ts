@@ -3,7 +3,7 @@ import { utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import type { Projet } from '../src/noyau/projet.ts';
-import { dateDuTest, Depot, modifiesDepuis } from '../src/tdf/depot.ts';
+import { dateDuTest, Depot, enChantier, modifiesDepuis } from '../src/tdf/depot.ts';
 import { Maison } from '../src/tdf/maison.ts';
 import { dossierTemporaire, ecrire } from './outils.ts';
 
@@ -99,4 +99,21 @@ test('un vieux résultat de tdf n\'écrase pas une fonction retestée depuis', (
   tdfEcrit(RATE, 100, 'libft\t/p/libft\t100\t0\n');
   assert.equal(depot.synchroniser(PROJET, maison), false);
   assert.equal(depot.lire(PROJET)!.bilan.ok, 1);
+});
+
+test('une fonction est en chantier jusqu\'à sa première réussite, jamais après', (t) => {
+  const { depot } = monter(t);
+  const chantier = (contenu: string, date: number) => {
+    depot.enregistrer(PROJET, { contenu, date: new Date(date) });
+    const score = depot.lire(PROJET)!;
+    return enChantier(score, score.bilan.tests[0]!);
+  };
+  assert.equal(chantier(RATE, 1000), true);
+  assert.equal(chantier(REUSSI, 2000), false);
+  assert.equal(chantier(RATE, 3000), false);
+  // La réussite est oubliée par le .avant.res après deux échecs : seule la ligne O s'en souvient.
+  assert.equal(chantier(RATE.replace('ko', 'crash'), 4000), false);
+  depot.completer(PROJET, { contenu: RATE, date: new Date(5000) });
+  const score = depot.lire(PROJET)!;
+  assert.equal(enChantier(score, score.bilan.tests[0]!), false);
 });

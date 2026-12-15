@@ -23,8 +23,6 @@ export class OngletTests implements vscode.Disposable {
   private feuilles = new Map<string, vscode.TestItem>();
   private vue: Vue | undefined;
   private execution: vscode.TestRun | undefined;
-  /** Heure du lancement en cours : son résultat n'est pas encore dans le score. */
-  private debut: Date | undefined;
   private annonces = new Set<string>();
   private publie = '';
 
@@ -72,17 +70,19 @@ export class OngletTests implements vscode.Disposable {
       requete ?? new vscode.TestRunRequest(choisies, undefined, this.profil, false, true),
       'tdf',
     );
-    this.debut = new Date();
     this.annonces.clear();
     for (const item of choisies ?? this.feuilles.values()) {
       this.execution.started(item);
     }
   }
 
-  /** Résultat partiel de la Libft : chaque fonction passe au vert ou au rouge dès que tdf l'a testée. */
+  /**
+   * Résultat partiel de la Libft : chaque fonction passe au vert dès que tdf l'a testée.
+   * Les échecs attendent la fin, quand `afficher` a retiré leur adresse (voir `fonction`).
+   */
   avancer(bilan: Bilan): void {
     if (this.execution) {
-      this.annoncer(this.execution, bilan);
+      this.annoncer(this.execution, { ...bilan, tests: bilan.tests.filter(({ etat }) => etat !== 'echec') });
     }
   }
 
@@ -95,26 +95,6 @@ export class OngletTests implements vscode.Disposable {
     }
     this.execution?.end();
     this.execution = undefined;
-    this.debut = undefined;
-  }
-
-  /** Ouvre sous la ligne le détail de l'échec, avec l'attendu et l'obtenu côte à côte. */
-  async montrerEchec(nom: string): Promise<void> {
-    const item = this.feuilles.get(nom);
-    if (!item) {
-      return;
-    }
-    const chemin: string[] = [];
-    for (let actuel: vscode.TestItem | undefined = item; actuel; actuel = actuel.parent) {
-      chemin.unshift(actuel.id);
-    }
-    try {
-      // Commande du bouton de VS Code dans la marge. Elle veut l'identifiant complet, séparé par des \0.
-      await vscode.commands.executeCommand('vscode.peekTestError', [this.controleur.id, ...chemin].join('\0'));
-    } catch {
-      // Elle n'est pas documentée : si elle disparaît, l'onglet Tests montre la même chose.
-      await vscode.commands.executeCommand('vscode.revealTestInExplorer', item);
-    }
   }
 
   dispose(): void {
@@ -167,13 +147,16 @@ export class OngletTests implements vscode.Disposable {
 
   private fonction(racine: vscode.TestItem, titre: string, nom: string, vue: Vue): vscode.TestItem {
     const definition = vue.definitions.get(nom);
-    const uri = definition && adresse(definition.chemin);
+    const test = vue.test(nom);
+    // VS Code pose un gros bandeau rouge dans le code de tout échec dont il connaît l'adresse.
+    // On la lui cache : le bouton au-dessus de la fonction et le soulignement suffisent.
+    const visible = test?.etat === 'echec' ? undefined : definition;
+    const uri = visible && adresse(visible.chemin);
     const connu = racine.children.get(titre)?.children.get(nom);
     // L'adresse d'un TestItem ne se change pas : il en faut un neuf quand le fichier apparaît ou bouge.
     const item = connu?.uri?.toString() === uri?.toString() && connu ? connu : this.controleur.createTestItem(nom, nom, uri);
-    const test = vue.test(nom);
 
-    item.range = definition && new vscode.Range(definition.ligne, 0, definition.ligne, 0);
+    item.range = visible && new vscode.Range(visible.ligne, 0, visible.ligne, 0);
     item.sortText = ordre(this.feuilles.size);
     item.description = definition ? (test?.fauteDuTesteur ? 'pas testable ici' : undefined) : 'pas écrite';
     this.feuilles.set(nom, item);
@@ -213,24 +196,14 @@ export class OngletTests implements vscode.Disposable {
           execution.appendOutput(`${test.nom} : ${PAS_TESTABLE}\r\n`, undefined, item);
         }
       } else {
-        execution.failed(item, this.messages(item, test));
+        execution.failed(item, this.messages(test));
       }
     }
   }
 
-  private messages(item: vscode.TestItem, test: Test): vscode.TestMessage[] {
-    const endroit = this.vue?.endroit(test, this.debut);
-    const lieu = endroit
-      ? new vscode.Location(adresse(endroit.chemin), new vscode.Position(endroit.ligne, 0))
-      : item.uri && item.range && new vscode.Location(item.uri, item.range);
-
-    return messages(test).map(({ texte, comparatif }) => {
-      const message = comparatif
-        ? vscode.TestMessage.diff(texte, comparatif.attendu, comparatif.obtenu)
-        : new vscode.TestMessage(texte);
-      message.location = lieu;
-      return message;
-    });
+  private messages(test: Test): vscode.TestMessage[] {
+    return messages(test).map(({ texte, comparatif }) =>
+      comparatif ? vscode.TestMessage.diff(texte, comparatif.attendu, comparatif.obtenu) : new vscode.TestMessage(texte));
   }
 }
 

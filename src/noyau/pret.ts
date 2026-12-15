@@ -29,6 +29,8 @@ export interface Pret {
   rubriques: Rubrique[];
   verdict: 'pret' | 'a corriger' | 'a verifier';
   aCorriger: number;
+  /** Faux tant qu'il reste des fonctions à écrire : rien ne presse. */
+  toutEcrit: boolean;
   /** Faux : les fuites restent à chercher ailleurs, même si tout le reste est bon. */
   fuitesVerifiees: boolean;
 }
@@ -208,5 +210,6 @@ export function preparer(dossier: Dossier): Pret {
   ];
   const aCorriger = rubriques.flatMap(({ constats }) => constats).filter(({ etat }) => etat === 'ko').length;
   const incertain = rubriques.some(({ etat }) => etat === 'inconnu');
-  return { rubriques, aCorriger, fuitesVerifiees: dossier.fuitesVerifiees, verdict: aCorriger > 0 ? 'a corriger' : incertain ? 'a verifier' : 'pret' };
+  const toutEcrit = dossier.bilan !== undefined && absents(dossier.bilan).length === 0;
+  return { rubriques, aCorriger, toutEcrit, fuitesVerifiees: dossier.fuitesVerifiees, verdict: aCorriger > 0 ? 'a corriger' : incertain ? 'a verifier' : 'pret' };
 }

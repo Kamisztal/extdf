@@ -16,7 +16,7 @@ export class Relecture implements vscode.Disposable {
     const parFichier = new Map<string, vscode.Diagnostic[]>();
     for (const remarque of this.remarques) {
       const { chemin, ligne, debut, fin, genre } = remarque;
-      const probleme = new vscode.Diagnostic(new vscode.Range(ligne, debut, ligne, fin), remarque.message, vscode.DiagnosticSeverity.Error);
+      const probleme = new vscode.Diagnostic(new vscode.Range(ligne, debut, ligne, fin), remarque.message, vscode.DiagnosticSeverity.Warning);
       probleme.source = 'tdf';
       probleme.code = genre === 'interdite' ? 'fonction interdite' : 'prototype';
       parFichier.set(chemin, [...(parFichier.get(chemin) ?? []), probleme]);

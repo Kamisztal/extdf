@@ -63,7 +63,7 @@ export class Boutons implements vscode.CodeLensProvider, vscode.Disposable {
     if (!test || test.etat === 'absent' || test.etat === 'non teste') {
       return [{ ...relancer, title: '🃏 Tester' }];
     }
-    const etat: vscode.Command = { title: libelle(test, brouillon || vue.estModifie(fonction)), command: '' };
+    const etat: vscode.Command = { title: libelle(test, { modifie: brouillon || vue.estModifie(fonction), enChantier: vue.enChantier(test) }), command: '' };
     if (test.fauteDuTesteur) {
       etat.tooltip = PAS_TESTABLE;
     } else if (test.etat === 'echec') {

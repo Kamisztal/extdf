@@ -1,7 +1,7 @@
 import { absents, echecs, renduACorriger, toutTeste, type Bilan, type Test } from '../noyau/bilan.ts';
 import { FONCTIONS_LIBFT } from '../noyau/libft.ts';
 import { NOMS, type Projet } from '../noyau/projet.ts';
-import type { Score } from '../tdf/depot.ts';
+import { enChantier, type Score } from '../tdf/depot.ts';
 
 /** Tout ce que la barre d'état a besoin de savoir. Aucune dépendance à VS Code : testable seul. */
 export interface Etat {
@@ -134,7 +134,9 @@ export function presenter(etat: Etat): Presentation {
   const { bilan } = etat.score;
   const score = bilan.incomplet ? 'tests impossibles' : `${bilan.ok}/${bilan.total}`;
   let couleur: Couleur = bilan.ok === bilan.total && !bilan.incomplet ? 'reussi' : 'echec';
-  if (etat.perime || (echecs(bilan).length === 0 && !toutTeste(bilan) && !bilan.incomplet)) {
+  // Rouge seulement si quelque chose qui marchait est cassé : une Libft qui débute n'est pas en faute.
+  const casse = echecs(bilan).some((test) => !test.fauteDuTesteur && !enChantier(etat.score!, test));
+  if (etat.perime || (bilan.module === 'libft' && couleur === 'echec' && !casse && !bilan.incomplet)) {
     couleur = 'aucune';
   }
   return {

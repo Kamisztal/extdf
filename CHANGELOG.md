@@ -1,5 +1,12 @@
 # Historique
 
+## 0.3.1
+
+- Plus de bandeau rouge dans le code de la Libft : un clic sur l'état de la fonction ouvre sa bulle de détail.
+- « 🚧 En chantier » pour une fonction qui n'a encore jamais réussi ses tests. Le rouge est gardé pour celles qui marchaient.
+- Fonctions interdites et prototypes faux en orange.
+- Un nouveau fichier oublié dans le Makefile est signalé en orange, sans soulignement.
+
 ## 0.3.0
 
 - Mode watch : la fonction enregistrée est retestée toute seule.

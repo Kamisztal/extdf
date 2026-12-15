@@ -45,7 +45,7 @@ export class PanneauPret implements vscode.Disposable {
       })),
       {
         message: enTete(pret),
-        pastille: aCorriger > 0 ? { value: aCorriger, tooltip: `${aCorriger} à corriger avant de rendre` } : undefined,
+        pastille: aCorriger > 0 && pret.toutEcrit ? { value: aCorriger, tooltip: `${aCorriger} à corriger avant de rendre` } : undefined,
       },
     );
   }

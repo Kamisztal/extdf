@@ -2,7 +2,7 @@
   "name": "tdf-vscode",
   "displayName": "Le testeur des fous",
   "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap fonction par fonction, avec les erreurs et la norme soulignées dans ton code.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "tdf-vscode",
   "private": true,
   "license": "MIT",

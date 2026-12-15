@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { comparer, lireBilan, type Bilan, type Comparaison } from '../noyau/bilan.ts';
+import { comparer, lireBilan, type Bilan, type Comparaison, type Test } from '../noyau/bilan.ts';
 import type { FichierDeCode } from '../noyau/code.ts';
-import { fusionner, retestees } from '../noyau/fusion.ts';
+import { dejaReussies, fusionner, retenirLesReussites, retestees } from '../noyau/fusion.ts';
 import type { Projet } from '../noyau/projet.ts';
 import type { Maison, Resultat } from './maison.ts';
 
@@ -13,7 +13,14 @@ export interface Score {
   date: Date;
   /** Fonctions retestées seules depuis, avec leur propre date. */
   retestees: ReadonlyMap<string, Date>;
+  /** Libft : fonctions qui ont réussi au moins une fois. Les autres sont encore en chantier. */
+  reussies: ReadonlySet<string>;
   evolution?: Comparaison;
+}
+
+/** Vrai pour un échec qui n'a rien d'une régression : cette fonction n'a encore jamais réussi. */
+export function enChantier({ bilan, reussies }: Score, { nom, etat, fauteDuTesteur }: Test): boolean {
+  return bilan.module === 'libft' && etat === 'echec' && !fauteDuTesteur && !reussies.has(nom);
 }
 
 /** Moment où cette fonction a été testée pour la dernière fois. */
@@ -53,14 +60,17 @@ export class Depot {
       bilan,
       date: resultat.date,
       retestees: retestees(resultat.contenu),
+      reussies: projet.module === 'libft' ? dejaReussies(resultat.contenu) : new Set(),
       evolution: avant && comparer(lireBilan(projet.module, avant.contenu), bilan),
     };
   }
 
-  enregistrer(projet: Projet, { contenu, date }: Resultat): void {
+  enregistrer(projet: Projet, resultat: Resultat): void {
+    const { date } = resultat;
     const fichier = this.fichier(projet);
     mkdirSync(dirname(fichier), { recursive: true });
     const connu = this.charger(fichier);
+    const contenu = projet.module === 'libft' ? retenirLesReussites(connu?.contenu ?? '', resultat.contenu) : resultat.contenu;
     // Le même résultat relu deux fois (gnl, push_swap) ne doit pas effacer la tentative d'avant.
     if (connu && connu.contenu !== contenu) {
       renameSync(fichier, this.fichier(projet, '.avant'));

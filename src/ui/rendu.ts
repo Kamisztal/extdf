@@ -73,6 +73,9 @@ export class Rendu implements vscode.FileDecorationProvider, vscode.Disposable {
     if (!parasite) {
       return undefined;
     }
+    if (parasite.aCompiler) {
+      return new vscode.FileDecoration('!', expliquer(parasite), new vscode.ThemeColor('list.warningForeground'));
+    }
     return new vscode.FileDecoration('✗', `En trop dans le rendu : ${expliquer(parasite)}`, new vscode.ThemeColor('tdf.echec'));
   }
 
@@ -103,7 +106,7 @@ export class Rendu implements vscode.FileDecorationProvider, vscode.Disposable {
     this.git = depot.git;
     this.rouges = new Map(this.parasites.map((parasite) => [adresse(join(racine, parasite.chemin)).toString(), parasite]));
     this.problemes.clear();
-    for (const parasite of this.parasites) {
+    for (const parasite of this.parasites.filter(({ aCompiler }) => !aCompiler)) {
       const probleme = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 0), `En trop dans le rendu : ${expliquer(parasite)}`, vscode.DiagnosticSeverity.Error);
       probleme.source = 'tdf';
       probleme.code = 'fichier en trop';

@@ -5,7 +5,7 @@ import { trouverPosition, type Position } from '../noyau/details.ts';
 import { responsable } from '../noyau/fuites.ts';
 import { FONCTIONS_LIBFT } from '../noyau/libft.ts';
 import type { Projet } from '../noyau/projet.ts';
-import { dateDuTest, modifiesDepuis, type Score } from '../tdf/depot.ts';
+import { dateDuTest, enChantier, modifiesDepuis, type Score } from '../tdf/depot.ts';
 
 /**
  * Photo du projet ouvert, partagée par l'onglet Tests, les boutons et les soulignements.
@@ -40,6 +40,11 @@ export class Vue {
     return this.bilan?.tests.find((test) => test.nom === nom);
   }
 
+  /** Vrai pour une fonction de la Libft qui n'a encore jamais réussi ses tests. */
+  enChantier(test: Test): boolean {
+    return this.score ? enChantier(this.score, test) : this.projet.module === 'libft' && test.etat === 'echec' && !test.fauteDuTesteur;
+  }
+
   /** Vrai si la fonction a changé depuis son test. Hors Libft, tout le projet compte. */
   estModifie(nom: string): boolean {
     if (this.projet.module !== 'libft') {
@@ -51,19 +56,19 @@ export class Vue {
 
   /**
    * Ligne de code accusée par tdf, si elle est dans le projet et n'a pas bougé depuis le test.
-   * `quand` : l'heure du test, s'il est trop récent pour être dans le score.
    */
-  endroit(test: Test, quand?: Date): Definition | undefined {
+  endroit(test: Test): Definition | undefined {
     if (test.etat !== 'echec') {
       return undefined;
     }
     const [fuite] = test.fuites ?? [];
     const position = test.type === 'FUITE' && fuite ? responsable(fuite, test.nom) : trouverPosition(test.details);
-    return position && this.lieu(position, test.nom, quand);
+    return position && this.lieu(position, test.nom);
   }
 
   /** Cette position dans le projet, ou undefined si le fichier a changé depuis le test de `nom`. */
-  lieu(position: Position, nom: string, quand = this.score && dateDuTest(this.score, nom)): Definition | undefined {
+  lieu(position: Position, nom: string): Definition | undefined {
+    const quand = this.score && dateDuTest(this.score, nom);
     const fichier = this.fichiers.find(({ chemin }) => basename(chemin) === position.fichier);
     if (!fichier || !quand || fichier.date > quand.getTime()) {
       return undefined;

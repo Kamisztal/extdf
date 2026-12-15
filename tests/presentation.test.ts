@@ -5,10 +5,12 @@ import { echapper, presenter, type Etat } from '../src/ui/presentation.ts';
 import { fixture } from './outils.ts';
 
 const BASE: Etat = { projet: { module: 'libft', chemin: '/p' }, testeurInstalle: true, installation: false, perime: false };
-const avecScore = (contenu: string, plus: Partial<Etat> = {}): Etat => ({ ...BASE, score: { bilan: lireBilan('libft', contenu), date: new Date(0), retestees: new Map() }, ...plus });
+const avecScore = (contenu: string, plus: Partial<Etat> = {}): Etat => ({ ...BASE, score: { bilan: lireBilan('libft', contenu), date: new Date(0), retestees: new Map(), reussies: new Set<string>() }, ...plus });
 
-test('affiche le score en rouge et les échecs dans l\'infobulle', () => {
-  const vue = presenter(avecScore(fixture('libft.res')));
+test('affiche les échecs dans l\'infobulle, en rouge seulement pour une fonction qui marchait', () => {
+  const etat = avecScore(fixture('libft.res'));
+  assert.equal(presenter(etat).couleur, 'aucune');
+  const vue = presenter({ ...etat, score: { ...etat.score!, reussies: new Set(['ft_atoi']) } });
   assert.equal(vue.texte, '🃏 Libft 40/43');
   assert.equal(vue.couleur, 'echec');
   assert.equal(vue.commande, 'tdf.lancerTests');

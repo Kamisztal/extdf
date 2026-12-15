@@ -45,13 +45,16 @@ export function messages(test: Test): MessageDuTest[] {
 }
 
 /** Ce qui s'affiche au-dessus de la fonction. */
-export function libelle(test: Test | undefined, modifie: boolean): string {
+export function libelle(test: Test | undefined, { modifie, enChantier }: { modifie: boolean; enChantier: boolean }): string {
   const suffixe = modifie ? ' · modifié depuis' : '';
   switch (test?.etat) {
     case 'reussi':
       return `✅ OK${suffixe}`;
     case 'echec':
-      return test.fauteDuTesteur ? '⚠️ Pas testable ici' : `❌ ${test.type}${suffixe}`;
+      if (test.fauteDuTesteur) {
+        return '⚠️ Pas testable ici';
+      }
+      return enChantier ? `🚧 En chantier${suffixe}` : `❌ ${test.type}${suffixe}`;
     default:
       return '🃏 Pas encore testé';
   }

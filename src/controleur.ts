@@ -240,16 +240,18 @@ export class Controleur implements vscode.Disposable {
     }
   }
 
-  /** Ouvre le code à la ligne accusée, avec le message de tdf et l'attendu / obtenu. */
+  /** Va à la fonction et ouvre sa bulle : les cas qui échouent, l'attendu et l'obtenu. */
   async voirEchec(nom: string): Promise<void> {
-    const test = this.vue?.test(nom);
-    const endroit = test && (this.vue?.endroit(test) ?? this.vue?.definitions.get(nom));
-    if (!endroit) {
+    const definition = this.vue?.definitions.get(nom);
+    if (!definition) {
       return;
     }
-    const place = new vscode.Range(endroit.ligne, 0, endroit.ligne, 0);
-    await vscode.window.showTextDocument(adresse(endroit.chemin), { selection: place });
-    await this.onglet.montrerEchec(nom);
+    const editeur = await vscode.window.showTextDocument(adresse(definition.chemin));
+    const colonne = Math.max(0, editeur.document.lineAt(definition.ligne).text.indexOf(nom));
+    const place = new vscode.Position(definition.ligne, colonne);
+    editeur.selection = new vscode.Selection(place, place);
+    editeur.revealRange(new vscode.Range(place, place), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    await vscode.commands.executeCommand('editor.action.showHover');
   }
 
   async ouvrirTesteur(): Promise<void> {
