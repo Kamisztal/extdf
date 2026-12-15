@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { dateDuCode } from '../src/noyau/code.ts';
 import { estDans, projetDuFichier, reconnaitre } from '../src/noyau/projet.ts';
 import { dossierTemporaire, ecrire } from './outils.ts';
 
@@ -31,11 +29,4 @@ test('estDans ne confond pas un dossier voisin', () => {
   assert.equal(estDans('/a/libft', '/a/libft'), true);
   assert.equal(estDans('/a/libft2/x.c', '/a/libft'), false);
   assert.equal(estDans('/a', '/a/libft'), false);
-});
-
-test('dateDuCode ignore le reste du dossier', (t) => {
-  const racine = dossierTemporaire(t);
-  ecrire(racine, { 'ft_atoi.c': '', 'notes.txt': '', '.git/x.c': '' });
-  utimesSync(join(racine, 'ft_atoi.c'), 1000, 1000);
-  assert.equal(dateDuCode(racine), 1_000_000);
 });

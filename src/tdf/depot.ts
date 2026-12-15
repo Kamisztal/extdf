@@ -1,14 +1,31 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { comparer, lireBilan, type Bilan, type Comparaison } from '../noyau/bilan.ts';
+import type { FichierDeCode } from '../noyau/code.ts';
+import { fusionner, retestees } from '../noyau/fusion.ts';
 import type { Projet } from '../noyau/projet.ts';
 import type { Maison, Resultat } from './maison.ts';
 
 export interface Score {
   bilan: Bilan;
+  /** Dernier test complet. */
   date: Date;
+  /** Fonctions retestées seules depuis, avec leur propre date. */
+  retestees: ReadonlyMap<string, Date>;
   evolution?: Comparaison;
+}
+
+/** Moment où cette fonction a été testée pour la dernière fois. */
+export function dateDuTest(score: Score, nom: string): Date {
+  return score.retestees.get(nom) ?? score.date;
+}
+
+/** Fichiers de code modifiés après le test qui les concerne. ft_atoi.c concerne ft_atoi, libft.h concerne tout. */
+export function modifiesDepuis(score: Score, fichiers: FichierDeCode[]): string[] {
+  return fichiers
+    .filter(({ chemin, date }) => date > dateDuTest(score, basename(chemin, '.c')).getTime())
+    .map(({ chemin }) => chemin);
 }
 
 /**
@@ -35,6 +52,7 @@ export class Depot {
     return {
       bilan,
       date: resultat.date,
+      retestees: retestees(resultat.contenu),
       evolution: avant && comparer(lireBilan(projet.module, avant.contenu), bilan),
     };
   }
@@ -54,6 +72,12 @@ export class Depot {
     renameSync(brouillon, fichier);
   }
 
+  /** Range le résultat de quelques fonctions de la Libft dans le dernier résultat complet. */
+  completer(projet: Projet, { contenu, date }: Resultat): void {
+    const connu = this.charger(this.fichier(projet));
+    this.enregistrer(projet, { contenu: fusionner(connu?.contenu ?? '', contenu, date), date: connu?.date ?? date });
+  }
+
   /** Reprend le dernier résultat de l'interface de tdf s'il est plus récent. Rend vrai si c'est le cas. */
   synchroniser(projet: Projet, maison: Maison): boolean {
     const derniere = maison.derniere(projet);
@@ -61,7 +85,8 @@ export class Depot {
       return false;
     }
     const connu = this.charger(this.fichier(projet));
-    if (connu && connu.date.getTime() >= derniere.date.getTime()) {
+    const dates = connu ? [connu.date, ...retestees(connu.contenu).values()] : [];
+    if (dates.some((date) => date >= derniere.date)) {
       return false;
     }
     if (!connu && derniere.avant) {

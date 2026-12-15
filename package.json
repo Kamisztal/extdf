@@ -1,8 +1,8 @@
 {
   "name": "tdf-vscode",
   "displayName": "Le testeur des fous",
-  "description": "Le testeur des fous dans VS Code : ton score Libft, ft_printf, get_next_line ou push_swap dans la barre d'état.",
-  "version": "0.1.0",
+  "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap fonction par fonction, avec les erreurs et la norme soulignées dans ton code.",
+  "version": "0.2.0",
   "publisher": "tdf-vscode",
   "private": true,
   "license": "MIT",
@@ -48,6 +48,12 @@
         "icon": "$(play)"
       },
       {
+        "command": "tdf.relancerEchecs",
+        "title": "Relancer seulement les échecs",
+        "category": "tdf",
+        "icon": "$(debug-rerun)"
+      },
+      {
         "command": "tdf.arreterTests",
         "title": "Arrêter les tests",
         "category": "tdf",
@@ -70,11 +76,25 @@
         "category": "tdf"
       },
       {
+        "command": "tdf.installerNorminette",
+        "title": "Installer ou mettre à jour la norminette",
+        "category": "tdf"
+      },
+      {
         "command": "tdf.voirJournal",
         "title": "Voir le journal",
         "category": "tdf"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "tdf.relancerEchecs",
+          "when": "view == workbench.view.testing",
+          "group": "navigation@9"
+        }
+      ]
+    },
     "configuration": {
       "title": "Le testeur des fous",
       "properties": {
@@ -89,6 +109,11 @@
           "default": true,
           "scope": "machine",
           "description": "Mettre à jour une fois par jour le testeur installé par l'extension. Un testeur que tu as cloné toi-même n'est jamais modifié."
+        },
+        "tdf.norminette": {
+          "type": "boolean",
+          "default": true,
+          "description": "Souligner les erreurs de norme à l'ouverture du projet et à chaque enregistrement."
         }
       }
     },

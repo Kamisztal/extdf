@@ -1,4 +1,5 @@
-import type { Bilan, Echec } from '../noyau/bilan.ts';
+import { absents, echecs, toutTeste, type Bilan, type Test } from '../noyau/bilan.ts';
+import { FONCTIONS_LIBFT } from '../noyau/libft.ts';
 import { NOMS, type Projet } from '../noyau/projet.ts';
 import type { Score } from '../tdf/depot.ts';
 
@@ -7,8 +8,8 @@ export interface Etat {
   projet: Projet;
   testeurInstalle: boolean;
   installation: boolean;
-  /** Présent pendant que les tests tournent. */
-  enCours?: { faits: number };
+  /** Présent pendant que les tests tournent. `fonctions` : la sélection, ou undefined pour tout. */
+  enCours?: { faits: number; fonctions?: string[] };
   score?: Score;
   /** Le code a été modifié après le dernier test. */
   perime: boolean;
@@ -28,7 +29,6 @@ export interface Presentation {
 const FOU = '🃏';
 const MAX_ECHECS = 8;
 const MAX_DETAIL = 140;
-const FONCTIONS_LIBFT = 43;
 
 /** Les messages de tdf citent du code C : on neutralise tout ce que Markdown interpréterait. */
 export function echapper(texte: string): string {
@@ -45,7 +45,7 @@ function listeCourte(noms: string[]): string {
   return reste > 0 ? `${visibles} et ${reste} de plus` : visibles;
 }
 
-function ligneEchec(echec: Echec): string {
+function ligneEchec(echec: Test): string {
   const detail = echec.fauteDuTesteur
     ? 'le fichier de tests de tdf ne compile pas sur cette machine : ton code n\'a pas été testé'
     : echec.details[0];
@@ -62,24 +62,29 @@ function quand(date: Date): string {
 
 function blocsDuScore({ bilan, date, evolution }: Score, perime: boolean): string[] {
   const blocs: string[] = [];
+  const rouges = echecs(bilan);
+  const pasEcrites = absents(bilan);
 
   if (bilan.incomplet) {
     blocs.push('tdf n\'a pas pu lancer ses tests sur cette machine. Le détail est dans le journal.');
   } else if (toutEstPropre(bilan)) {
     blocs.push('**Tout est propre.**');
-  } else if (bilan.echecs.length > 0) {
+  } else if (rouges.length > 0) {
     blocs.push('Corrige les rouges d\'abord.');
   }
-  if (bilan.echecs.length > 0) {
-    const lignes = bilan.echecs.slice(0, MAX_ECHECS).map(ligneEchec);
-    const reste = bilan.echecs.length - MAX_ECHECS;
+  if (rouges.length > 0) {
+    const lignes = rouges.slice(0, MAX_ECHECS).map(ligneEchec);
+    const reste = rouges.length - MAX_ECHECS;
     blocs.push([...lignes, ...(reste > 0 ? [`- … et ${reste} de plus`] : [])].join('\n'));
   }
-  if (bilan.absents.length > 0) {
-    blocs.push(`Pas encore écrites : ${listeCourte(bilan.absents)}`);
+  if (pasEcrites.length > 0) {
+    blocs.push(`Pas encore écrites : ${listeCourte(pasEcrites)}`);
   }
   if (bilan.rendu.length > 0) {
     blocs.push(`Rendu à corriger :\n${bilan.rendu.slice(0, MAX_ECHECS).map((r) => `- ${echapper(couper(r))}`).join('\n')}`);
+  }
+  if (!bilan.incomplet && !toutTeste(bilan)) {
+    blocs.push('Seules quelques fonctions ont été testées pour l\'instant.');
   }
   if (evolution?.repares.length) {
     blocs.push(`Réparé depuis la dernière fois : ${listeCourte(evolution.repares)}`);
@@ -91,6 +96,14 @@ function blocsDuScore({ bilan, date, evolution }: Score, perime: boolean): strin
   return blocs;
 }
 
+function texteEnCours({ projet }: Etat, { faits, fonctions }: NonNullable<Etat['enCours']>): string {
+  if (fonctions?.length === 1) {
+    return fonctions.join('');
+  }
+  const nom = NOMS[projet.module];
+  return projet.module === 'libft' ? `${nom} ${faits}/${(fonctions ?? FONCTIONS_LIBFT).length}` : nom;
+}
+
 export function presenter(etat: Etat): Presentation {
   const nom = NOMS[etat.projet.module];
   const titre = `**${FOU} Le testeur des fous · ${echapper(nom)}**`;
@@ -100,9 +113,8 @@ export function presenter(etat: Etat): Presentation {
     return { texte: '$(sync~spin) Installation de tdf', couleur: 'accent', infobulle: bulle('Téléchargement depuis GitHub...') };
   }
   if (etat.enCours) {
-    const avance = etat.projet.module === 'libft' ? ` ${etat.enCours.faits}/${FONCTIONS_LIBFT}` : '';
     return {
-      texte: `$(sync~spin) ${nom}${avance}`,
+      texte: `$(sync~spin) ${texteEnCours(etat, etat.enCours)}`,
       couleur: 'accent',
       infobulle: bulle('Tests en cours...', '_Clic : arrêter les tests_'),
       commande: 'tdf.arreterTests',
@@ -121,7 +133,7 @@ export function presenter(etat: Etat): Presentation {
   const { bilan } = etat.score;
   const score = bilan.incomplet ? 'tests impossibles' : `${bilan.ok}/${bilan.total}`;
   let couleur: Couleur = bilan.ok === bilan.total && !bilan.incomplet ? 'reussi' : 'echec';
-  if (etat.perime) {
+  if (etat.perime || (echecs(bilan).length === 0 && !toutTeste(bilan) && !bilan.incomplet)) {
     couleur = 'aucune';
   }
   return {

@@ -4,6 +4,7 @@ import { Controleur } from './controleur.ts';
 import { Depot } from './tdf/depot.ts';
 import { DOSSIER_EXTENSION, Installation } from './tdf/installation.ts';
 import { Maison } from './tdf/maison.ts';
+import { Norminette } from './tdf/norminette.ts';
 
 export function activate(contexte: vscode.ExtensionContext): void {
   const journal = vscode.window.createOutputChannel('Le testeur des fous', { log: true });
@@ -18,16 +19,22 @@ export function activate(contexte: vscode.ExtensionContext): void {
     journal,
     memoire: contexte.globalState,
     installation: new Installation(),
+    norminette: new Norminette(),
     maison: new Maison(),
     depot: new Depot(join(DOSSIER_EXTENSION, 'resultats')),
   });
   contexte.subscriptions.push(
     controleur,
-    vscode.commands.registerCommand('tdf.lancerTests', () => controleur.lancerTests()),
+    vscode.commands.registerCommand('tdf.lancerTests', () => controleur.lancer()),
+    vscode.commands.registerCommand('tdf.relancerEchecs', () => controleur.relancerLesEchecs()),
+    // Les deux suivantes ne servent qu'aux boutons dans le code : elles ont besoin d'un nom de fonction.
+    vscode.commands.registerCommand('tdf.lancerFonction', (nom: string) => controleur.lancer({ fonctions: [nom] })),
+    vscode.commands.registerCommand('tdf.voirEchec', (nom: string) => controleur.voirEchec(nom)),
     vscode.commands.registerCommand('tdf.arreterTests', () => controleur.arreterTests()),
     vscode.commands.registerCommand('tdf.ouvrirTesteur', () => controleur.ouvrirTesteur()),
     vscode.commands.registerCommand('tdf.installer', () => controleur.installer()),
     vscode.commands.registerCommand('tdf.mettreAJour', () => controleur.mettreAJour()),
+    vscode.commands.registerCommand('tdf.installerNorminette', () => controleur.installerNorminette()),
     vscode.commands.registerCommand('tdf.voirJournal', () => journal.show()),
   );
   controleur.demarrer();

@@ -3,7 +3,7 @@ import { utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import type { Projet } from '../src/noyau/projet.ts';
-import { Depot } from '../src/tdf/depot.ts';
+import { dateDuTest, Depot, modifiesDepuis } from '../src/tdf/depot.ts';
 import { Maison } from '../src/tdf/maison.ts';
 import { dossierTemporaire, ecrire } from './outils.ts';
 
@@ -67,4 +67,36 @@ test('reprend libft.avant.res quand un seul projet a été testé', (t) => {
   tdfEcrit(REUSSI, 100, 'libft\t/p/libft\t100\t0\n');
   depot.synchroniser(PROJET, maison);
   assert.deepEqual(depot.lire(PROJET)?.evolution?.repares, ['ft_atoi']);
+});
+
+test('retester une fonction complète le dernier score sans perdre les autres', (t) => {
+  const { depot } = monter(t);
+  const seule = (etat: string) => `T\tatoi\tskip\t0\t0\tnon sélectionnée\nT\titoa\t${etat}\t1\t0\nEND\n`;
+  depot.enregistrer(PROJET, { contenu: 'T\tatoi\tub\t1\t0\tdétail\nT\titoa\tko\t1\t0\nEND\n', date: new Date(1000) });
+  depot.completer(PROJET, { contenu: seule('ok'), date: new Date(5000) });
+
+  const score = depot.lire(PROJET)!;
+  assert.deepEqual(score.bilan.tests.map(({ nom, etat }) => [nom, etat]), [['ft_atoi', 'echec'], ['ft_itoa', 'reussi']]);
+  assert.deepEqual(score.evolution, { casses: [], repares: ['ft_itoa'] });
+  assert.equal(dateDuTest(score, 'ft_itoa').getTime(), 5000);
+  assert.equal(dateDuTest(score, 'ft_atoi').getTime(), 1000);
+
+  // ft_itoa.c a été retesté après sa modification, pas ft_atoi.c ni libft.h.
+  const fichiers = ['ft_atoi.c', 'ft_itoa.c', 'libft.h'].map((nom) => ({ chemin: `/p/libft/${nom}`, date: 3000 }));
+  assert.deepEqual(modifiesDepuis(score, fichiers), ['/p/libft/ft_atoi.c', '/p/libft/libft.h']);
+});
+
+test('sans score précédent, les fonctions laissées de côté restent « non testées »', (t) => {
+  const { depot } = monter(t);
+  depot.completer(PROJET, { contenu: 'T\tatoi\tskip\t0\t0\tnon sélectionnée\nT\titoa\tok\t1\t0\nEND\n', date: new Date(5000) });
+  assert.deepEqual(depot.lire(PROJET)!.bilan.tests.map(({ etat }) => etat), ['non teste', 'reussi']);
+});
+
+test('un vieux résultat de tdf n\'écrase pas une fonction retestée depuis', (t) => {
+  const { maison, depot, tdfEcrit } = monter(t);
+  depot.enregistrer(PROJET, { contenu: RATE, date: new Date(50_000) });
+  depot.completer(PROJET, { contenu: REUSSI, date: new Date(200_000) });
+  tdfEcrit(RATE, 100, 'libft\t/p/libft\t100\t0\n');
+  assert.equal(depot.synchroniser(PROJET, maison), false);
+  assert.equal(depot.lire(PROJET)!.bilan.ok, 1);
 });

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { lireBilan } from '../noyau/bilan.ts';
+import { lireBilan, type Bilan } from '../noyau/bilan.ts';
 import type { Module, Projet } from '../noyau/projet.ts';
 import type { Testeur } from './installation.ts';
 import type { Maison } from './maison.ts';
@@ -12,10 +12,14 @@ export interface Options {
   projet: Projet;
   maison: Maison;
   signal: AbortSignal;
+  /** Libft : seulement ces fonctions (« ft_atoi »). Vide ou absent : tout. */
+  fonctions?: string[];
+  /** Dossier de la norminette installée par l'extension, pour que tdf vérifie aussi la Norme. */
+  dossierNorminette?: string;
   /** Tout ce que tdf affiche. */
   surSortie: (texte: string) => void;
-  /** Nombre de tests déjà terminés, quand tdf le dit au fur et à mesure. */
-  surAvance?: (faits: number) => void;
+  /** Libft : le résultat en train de se remplir, à chaque test terminé. */
+  surAvance?: (bilan: Bilan) => void;
 }
 
 export class TestsArretes extends Error {}
@@ -62,27 +66,31 @@ function recette(module: Module, temporaire: string, maison: Maison): Recette {
   }
 }
 
-function environnement(temporaire: string): NodeJS.ProcessEnv {
-  const chemins = [process.env.PATH, join(homedir(), '.local', 'bin')].filter(Boolean);
+function environnement(temporaire: string, dossierNorminette = ''): NodeJS.ProcessEnv {
+  // À la fin : les programmes de l'étudiant passent avant les nôtres.
+  const chemins = [process.env.PATH, join(homedir(), '.local', 'bin'), dossierNorminette].filter(Boolean);
   return { ...process.env, PATH: chemins.join(delimiter), TMPDIR: temporaire, NO_COLOR: '1' };
 }
 
 /** Lance `run.sh <module> --projet <chemin>` sans terminal et rend le contenu du .res. */
 export async function lancerTests(options: Options): Promise<string> {
   const { testeur, projet, maison, signal, surSortie, surAvance } = options;
+  const fonctions = (options.fonctions ?? []).map((nom) => nom.replace(/^ft_/, ''));
   const temporaire = mkdtempSync(join(tmpdir(), 'tdf-vscode-'));
   const { options: arguments_, resultat } = recette(projet.module, temporaire, maison);
+  let vu = 0;
   const suivi = setInterval(() => {
     const contenu = projet.module === 'libft' ? resultat() : undefined;
-    if (contenu) {
-      surAvance?.(lireBilan('libft', contenu).total);
+    if (contenu && contenu.length !== vu) {
+      vu = contenu.length;
+      surAvance?.(lireBilan('libft', contenu));
     }
-  }, 400);
+  }, 300);
 
   try {
     const code = await executer(
-      [join(testeur.racine, 'run.sh'), projet.module, '--projet', projet.chemin, ...arguments_],
-      { cwd: projet.chemin, env: environnement(temporaire), signal, surSortie },
+      [join(testeur.racine, 'run.sh'), projet.module, ...fonctions, '--projet', projet.chemin, ...arguments_],
+      { cwd: projet.chemin, env: environnement(temporaire, options.dossierNorminette), signal, surSortie },
     );
     if (signal.aborted) {
       throw new TestsArretes('tests arrêtés');

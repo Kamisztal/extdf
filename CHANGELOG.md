@@ -1,5 +1,15 @@
 # Historique
 
+## 0.2.0
+
+- Onglet Tests : chaque fonction de la Libft, chaque catégorie de ft_printf et chaque contrôle de get_next_line et push_swap.
+- Relance une fonction, un groupe ou seulement les échecs. Le score complet reste à jour.
+- Boutons au-dessus des fonctions : état du test et « Relancer ».
+- Attendu et obtenu côte à côte, quand tdf donne les deux.
+- Ligne accusée par tdf soulignée en rouge.
+- Norminette en direct, avec installation en un clic si elle manque.
+- Alerte quand une fonction qui passait ne passe plus.
+
 ## 0.1.0
 
 - Reconnaît le projet ouvert : Libft, ft_printf, get_next_line ou push_swap.

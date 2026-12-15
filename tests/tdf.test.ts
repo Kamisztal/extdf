@@ -13,7 +13,7 @@ import { dossierTemporaire, ecrire } from './outils.ts';
 const VERSION_H = '# define TDF_VERSION "9.9.9"\n';
 
 /** Faux testeur : un run.sh minuscule qui se comporte comme celui de tdf. */
-function monter(t: TestContext, module: Module, script: string) {
+function monter(t: TestContext, module: Module, script: string, fonctions?: string[]) {
   const racine = dossierTemporaire(t);
   ecrire(racine, { 'tdf/run.sh': script, 'tdf/moteur/version.h': VERSION_H, 'projet/x.c': '' });
   const arret = new AbortController();
@@ -23,6 +23,7 @@ function monter(t: TestContext, module: Module, script: string) {
     testeur: { racine: join(racine, 'tdf'), gere: false },
     projet: { module, chemin: join(racine, 'projet') },
     maison,
+    fonctions,
     signal: arret.signal,
     surSortie: (texte) => { sortie += texte; },
   });
@@ -37,6 +38,12 @@ test('libft : récupère « results » dans le dossier de build et nettoie', asy
   const [temporaire, args] = sortie().split('\n');
   assert.equal(args, `libft --projet ${join(racine, 'projet')} -k`);
   assert.equal(existsSync(temporaire!), false);
+});
+
+test('libft : quelques fonctions seulement', async (t) => {
+  const { tests, sortie } = monter(t, 'libft', 'echo "$@" ; exit 2', ['ft_atoi', 'ft_lstadd_back']);
+  await assert.rejects(tests());
+  assert.match(sortie(), /^libft atoi lstadd_back --projet /);
 });
 
 test('une erreur de tdf n\'est jamais prise pour un score', async (t) => {

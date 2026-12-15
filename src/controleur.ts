@@ -1,92 +1,94 @@
 import { readdirSync, realpathSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import * as vscode from 'vscode';
-import { lireBilan } from './noyau/bilan.ts';
-import { dateDuCode, estDuCode } from './noyau/code.ts';
+import { Installateur } from './installateur.ts';
+import { echecs, regressions, type Bilan } from './noyau/bilan.ts';
+import { avecCellesQuiSEnServent, estDuCode, fichiersDeCode } from './noyau/code.ts';
+import { FONCTIONS_LIBFT } from './noyau/libft.ts';
 import { estDans, NOMS, projetDans, projetDuFichier, type Projet } from './noyau/projet.ts';
-import type { Depot } from './tdf/depot.ts';
-import { version, type Installation, type Testeur } from './tdf/installation.ts';
+import { message, signaler, type Services } from './services.ts';
+import { version, type Testeur } from './tdf/installation.ts';
 import { lancerTests, TestsArretes } from './tdf/lanceur.ts';
-import type { Maison } from './tdf/maison.ts';
 import { surveiller } from './tdf/surveillance.ts';
 import { BarreEtat } from './ui/barreEtat.ts';
-import type { Etat } from './ui/presentation.ts';
+import { Boutons } from './ui/boutons.ts';
+import { adresse, cheminReel } from './ui/chemins.ts';
+import { Norme } from './ui/norme.ts';
+import { OngletTests, type Demande } from './ui/ongletTests.ts';
+import { Problemes } from './ui/problemes.ts';
 import { TerminalTesteur } from './ui/terminal.ts';
-
-interface Services {
-  journal: vscode.LogOutputChannel;
-  memoire: vscode.Memento;
-  installation: Installation;
-  maison: Maison;
-  depot: Depot;
-}
+import { Vue } from './ui/vue.ts';
 
 interface Course {
   projet: Projet;
+  /** Libft : seulement ces fonctions. undefined : tout. */
+  fonctions: string[] | undefined;
   faits: number;
   arret: AbortController;
 }
 
-const JOUR = 24 * 60 * 60 * 1000;
-const CLE_MISE_A_JOUR = 'derniereMiseAJour';
-const CLE_PROPOSE = 'installationProposee';
-
-function message(erreur: unknown): string {
-  return erreur instanceof Error ? erreur.message : String(erreur);
-}
-
-/** Relie les morceaux : quel projet est ouvert, quel testeur utiliser, quoi afficher. */
+/** Relie les morceaux : quel projet est ouvert, quoi tester, quoi afficher. */
 export class Controleur implements vscode.Disposable {
   private readonly services: Services;
+  private readonly installateur: Installateur;
+  private readonly norme: Norme;
   private readonly barre = new BarreEtat();
   private readonly terminal = new TerminalTesteur();
-  private readonly abonnements: vscode.Disposable[] = [this.barre, this.terminal];
+  private readonly boutons = new Boutons();
+  private readonly problemes = new Problemes();
+  private readonly onglet = new OngletTests((demande) => this.lancer(demande));
+  private readonly abonnements: vscode.Disposable[];
   private projet: Projet | undefined;
+  private vue: Vue | undefined;
   private course: Course | undefined;
-  private telechargement: AbortController | undefined;
-  private miseAJour: Promise<void> | undefined;
 
   constructor(services: Services) {
     this.services = services;
+    this.installateur = new Installateur(services, () => this.course !== undefined || this.terminal.ouvert);
+    this.norme = new Norme(services.norminette, services.journal);
+    this.abonnements = [this.installateur, this.norme, this.barre, this.terminal, this.boutons, this.problemes, this.onglet];
   }
 
   demarrer(): void {
     const { maison, journal } = this.services;
     this.abonnements.push(
       surveiller(maison.fichiersASurveiller, () => this.rafraichir()),
+      this.installateur.surChangement(() => {
+        this.rafraichir();
+        void this.norme.ouvrir(this.projet, true);
+      }),
       vscode.window.onDidChangeActiveTextEditor(() => this.changerDeProjet()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.changerDeProjet()),
       vscode.workspace.onDidSaveTextDocument((document) => this.surEnregistrement(document)),
+      vscode.workspace.onDidDeleteFiles(({ files }) => {
+        this.norme.oublier(files);
+        this.changerDeProjet();
+      }),
       vscode.workspace.onDidChangeConfiguration((changement) => {
         if (changement.affectsConfiguration('tdf')) {
           this.rafraichir();
+          void this.norme.ouvrir(this.projet, true);
         }
       }),
     );
     this.changerDeProjet();
 
-    const testeur = this.testeur();
+    const testeur = this.installateur.testeur();
     journal.info(testeur ? `tdf ${version(testeur)} dans ${testeur.racine}` : 'tdf n\'est pas installé');
-    // En arrière-plan : VS Code n'attend ni le réseau, ni la réponse à la question.
-    if (testeur) {
-      void this.mettreAJourSiBesoin(testeur);
-    } else if (this.projet) {
-      void this.proposerInstallation();
-    }
+    // En arrière-plan : VS Code n'attend ni le réseau, ni la réponse aux questions.
+    void this.preparer(testeur);
   }
 
   dispose(): void {
     this.course?.arret.abort();
-    this.telechargement?.abort();
     vscode.Disposable.from(...this.abonnements).dispose();
   }
 
   // ── Commandes ────────────────────────────────────────────────
 
-  async lancerTests(): Promise<void> {
-    const { journal, maison, depot } = this.services;
+  /** Le seul chemin vers tdf, pour la barre d'état, l'onglet Tests et les boutons dans le code. */
+  async lancer({ fonctions, requete, arret }: Partial<Demande> = {}): Promise<void> {
     const projet = this.projet;
-
     if (!projet) {
       void vscode.window.showInformationMessage('Aucun projet reconnu ici : ouvre une Libft, un ft_printf, un get_next_line ou un push_swap.');
       return;
@@ -95,47 +97,53 @@ export class Controleur implements vscode.Disposable {
       await this.arreterTests();
       return;
     }
-    const testeur = this.testeur();
+    const testeur = this.installateur.testeur();
     if (!testeur) {
       await this.installer();
       return;
     }
 
-    const course: Course = { projet, faits: 0, arret: new AbortController() };
+    const course: Course = { projet, fonctions: undefined, faits: 0, arret: new AbortController() };
     this.course = course;
-    this.rafraichir();
+    arret?.onCancellationRequested(() => course.arret.abort());
+    let bilan: Bilan | undefined;
+    let casses: string[] = [];
     try {
-      await this.miseAJour;
+      await this.installateur.pret();
       await this.enregistrerLeCode(projet);
-      journal.info(`Tests de ${NOMS[projet.module]} dans ${projet.chemin}`);
-      // L'heure de départ : du code modifié pendant les tests n'a pas été testé.
-      const date = new Date();
-      const contenu = await lancerTests({
-        testeur,
-        projet,
-        maison,
-        signal: course.arret.signal,
-        surSortie: (texte) => journal.append(texte),
-        surAvance: (faits) => {
-          if (faits !== course.faits) {
-            course.faits = faits;
-            this.rafraichir();
-          }
-        },
-      });
-      depot.enregistrer(projet, { contenu, date });
-      const { ok, total } = lireBilan(projet.module, contenu);
-      journal.info(`Résultat : ${ok}/${total}`);
+      course.fonctions = this.selection(projet, fonctions);
+      this.rafraichir();
+      this.onglet.commencer(course.fonctions, requete);
+      ({ bilan, casses } = await this.tester(testeur, course));
     } catch (erreur) {
       if (erreur instanceof TestsArretes) {
-        journal.info('Tests arrêtés.');
+        this.services.journal.info('Tests arrêtés.');
       } else {
-        this.signaler('Les tests n\'ont pas pu aller au bout', erreur);
+        signaler(this.services.journal, 'Les tests n\'ont pas pu aller au bout', erreur);
       }
     } finally {
       this.course = undefined;
       this.rafraichir();
+      // Un autre projet a pu être ouvert entre-temps : l'onglet ne montre plus ces tests.
+      this.onglet.terminer(this.projet?.chemin === projet.chemin ? bilan : undefined, course.fonctions);
     }
+    if (casses.length > 0) {
+      await this.alerter(casses);
+    }
+  }
+
+  async relancerLesEchecs(): Promise<void> {
+    const bilan = this.vue?.bilan;
+    if (!bilan) {
+      await this.lancer();
+      return;
+    }
+    const rouges = echecs(bilan).filter((test) => !test.fauteDuTesteur).map((test) => test.nom);
+    if (rouges.length === 0) {
+      void vscode.window.showInformationMessage('Aucun test à corriger : il n\'y a rien à relancer.');
+      return;
+    }
+    await this.lancer({ fonctions: rouges });
   }
 
   async arreterTests(): Promise<void> {
@@ -150,127 +158,131 @@ export class Controleur implements vscode.Disposable {
     }
   }
 
+  /** Ouvre le code à la ligne accusée, avec le message de tdf et l'attendu / obtenu. */
+  async voirEchec(nom: string): Promise<void> {
+    const test = this.vue?.test(nom);
+    const endroit = test && (this.vue?.endroit(test) ?? this.vue?.definitions.get(nom));
+    if (!endroit) {
+      return;
+    }
+    const place = new vscode.Range(endroit.ligne, 0, endroit.ligne, 0);
+    await vscode.window.showTextDocument(adresse(endroit.chemin), { selection: place });
+    await this.onglet.montrerEchec(nom);
+  }
+
   async ouvrirTesteur(): Promise<void> {
-    const testeur = this.testeur();
+    const testeur = this.installateur.testeur();
     if (!testeur) {
       await this.installer();
       return;
     }
-    await this.miseAJour;
+    await this.installateur.pret();
     this.terminal.ouvrir(testeur, this.projet);
   }
 
   async installer(): Promise<void> {
-    const { journal, installation } = this.services;
-    const existant = this.testeur();
-    if (existant) {
-      void vscode.window.showInformationMessage(`Le testeur des fous ${version(existant)} est déjà installé.`);
-      return;
-    }
-    if (this.reglage()) {
-      void vscode.window.showWarningMessage('Le réglage « tdf.dossierTesteur » ne mène pas au testeur des fous. Corrige-le ou vide-le.');
-      return;
-    }
-    if (this.telechargement) {
-      return;
-    }
-    this.telechargement = new AbortController();
-    this.rafraichir();
-    try {
-      await installation.installer(this.telechargement.signal);
-      await this.services.memoire.update(CLE_MISE_A_JOUR, Date.now());
-      const testeur = this.testeur();
-      journal.info(`tdf ${testeur ? version(testeur) : ''} installé`);
-    } catch (erreur) {
-      this.signaler('L\'installation du testeur a échoué', erreur);
-      return;
-    } finally {
-      this.telechargement = undefined;
-      this.rafraichir();
-    }
-    if (this.projet) {
-      const lancer = 'Lancer les tests';
-      const choix = await vscode.window.showInformationMessage('Le testeur des fous est installé.', lancer);
-      if (choix === lancer) {
-        await this.lancerTests();
-      }
+    if (await this.installateur.installer()) {
+      await this.proposerLesTests();
     }
   }
 
-  async mettreAJour(): Promise<void> {
-    const testeur = this.testeur();
-    if (!testeur) {
-      await this.installer();
+  mettreAJour(): Promise<void> {
+    return this.installateur.mettreAJour();
+  }
+
+  installerNorminette(): Promise<void> {
+    return this.installateur.installerNorminette();
+  }
+
+  // ── Tests ────────────────────────────────────────────────────
+
+  private async tester(testeur: Testeur, course: Course): Promise<{ bilan: Bilan; casses: string[] }> {
+    const { journal, maison, depot, norminette } = this.services;
+    const { projet, fonctions } = course;
+    const avant = depot.lire(projet)?.bilan;
+    const commandeNorminette = norminette.trouver();
+
+    journal.info(`Tests de ${fonctions?.join(', ') ?? NOMS[projet.module]} dans ${projet.chemin}`);
+    // L'heure de départ : du code modifié pendant les tests n'a pas été testé.
+    const date = new Date();
+    const contenu = await lancerTests({
+      testeur,
+      projet,
+      maison,
+      fonctions,
+      dossierNorminette: commandeNorminette && dirname(commandeNorminette),
+      signal: course.arret.signal,
+      surSortie: (texte) => journal.append(texte),
+      surAvance: (bilan) => this.avancer(course, bilan),
+    });
+    if (fonctions) {
+      depot.completer(projet, { contenu, date });
+    } else {
+      depot.enregistrer(projet, { contenu, date });
+    }
+    const bilan = depot.lire(projet)!.bilan;
+    journal.info(`Résultat : ${bilan.ok}/${bilan.total}`);
+    return { bilan, casses: avant ? regressions(avant, bilan) : [] };
+  }
+
+  /** undefined quand il faut tout tester. */
+  private selection(projet: Projet, fonctions: string[] | undefined): string[] | undefined {
+    if (projet.module !== 'libft' || !fonctions) {
+      return undefined;
+    }
+    const choisies = avecCellesQuiSEnServent(projet.chemin, fonctions, FONCTIONS_LIBFT);
+    return choisies.length === FONCTIONS_LIBFT.length ? undefined : choisies;
+  }
+
+  private avancer(course: Course, bilan: Bilan): void {
+    course.faits = bilan.tests.filter((test) => test.etat !== 'non teste').length;
+    this.afficherLaBarre();
+    if (this.projet?.chemin === course.projet.chemin) {
+      this.onglet.avancer(bilan);
+    }
+  }
+
+  private async alerter(casses: string[]): Promise<void> {
+    const [premiere = ''] = casses;
+    const reste = casses.length - 1;
+    const texte = reste > 0
+      ? `Cassé : ${premiere} et ${reste} de plus passaient avant ta modification.`
+      : `Cassé : ${premiere} passait avant ta modification.`;
+    this.services.journal.warn(`Cassé : ${casses.join(', ')}`);
+
+    const voir = 'Voir';
+    if ((await vscode.window.showWarningMessage(texte, voir)) !== voir) {
       return;
     }
-    if (this.course || this.terminal.ouvert) {
-      void vscode.window.showInformationMessage('Le testeur est en cours d\'utilisation : ferme-le, puis relance la mise à jour.');
-      return;
-    }
-    try {
-      await this.tirer(testeur);
-      void vscode.window.showInformationMessage(`Le testeur des fous est à jour (${version(testeur)}).`);
-    } catch (erreur) {
-      this.signaler('La mise à jour du testeur a échoué', erreur);
+    if (this.vue?.definitions.has(premiere)) {
+      await this.voirEchec(premiere);
+    } else {
+      await vscode.commands.executeCommand('workbench.panel.testResults.view.focus');
     }
   }
 
-  // ── Testeur ──────────────────────────────────────────────────
+  // ── Installation ─────────────────────────────────────────────
 
-  private reglage(): string {
-    return vscode.workspace.getConfiguration('tdf').get('dossierTesteur', '').trim();
-  }
-
-  private testeur(): Testeur | undefined {
-    return this.services.installation.trouver(this.reglage());
-  }
-
-  private async proposerInstallation(): Promise<void> {
-    const { memoire } = this.services;
-    // Une seule fois : ensuite, « Installer tdf » reste visible dans la barre d'état.
-    if (memoire.get(CLE_PROPOSE)) {
-      return;
+  private async preparer(testeur: Testeur | undefined): Promise<void> {
+    if (testeur) {
+      await this.installateur.mettreAJourSiBesoin(testeur);
+    } else if (this.projet && (await this.installateur.proposer())) {
+      await this.proposerLesTests();
     }
-    await memoire.update(CLE_PROPOSE, true);
-    const installer = 'Installer';
-    const choix = await vscode.window.showInformationMessage(
-      'Le testeur des fous n\'est pas installé. L\'extension peut le télécharger depuis GitHub, dans son propre dossier.',
-      installer,
-      'Plus tard',
-    );
-    if (choix === installer) {
-      await this.installer();
+    await this.proposerNorminette();
+  }
+
+  private async proposerLesTests(): Promise<void> {
+    const lancer = 'Lancer les tests';
+    if (this.projet && (await vscode.window.showInformationMessage('Le testeur des fous est installé.', lancer)) === lancer) {
+      await this.lancer();
     }
   }
 
-  private async mettreAJourSiBesoin(testeur: Testeur): Promise<void> {
-    const { memoire, journal } = this.services;
-    const auto = vscode.workspace.getConfiguration('tdf').get('miseAJourAuto', true);
-    if (!auto || !testeur.gere || Date.now() - memoire.get(CLE_MISE_A_JOUR, 0) < JOUR || this.course || this.terminal.ouvert) {
-      return;
+  private async proposerNorminette(): Promise<void> {
+    if (this.projet && this.norme.active) {
+      await this.installateur.proposerNorminette();
     }
-    try {
-      await this.tirer(testeur);
-    } catch (erreur) {
-      // Hors ligne, par exemple : la version installée marche toujours, inutile de déranger.
-      journal.warn(`Mise à jour de tdf impossible : ${message(erreur)}`);
-    }
-  }
-
-  /** Les tests et le terminal attendent `miseAJour` : tdf ne change jamais pendant qu'il tourne. */
-  private async tirer(testeur: Testeur): Promise<void> {
-    const { installation, memoire, journal } = this.services;
-    const avant = version(testeur);
-    const tirage = installation.mettreAJour(testeur);
-    this.miseAJour = tirage.catch(() => undefined);
-    try {
-      await tirage;
-    } finally {
-      this.miseAJour = undefined;
-    }
-    await memoire.update(CLE_MISE_A_JOUR, Date.now());
-    const apres = version(testeur);
-    journal.info(avant === apres ? `tdf ${apres} est à jour` : `tdf mis à jour : ${avant} → ${apres}`);
   }
 
   // ── Projet et affichage ──────────────────────────────────────
@@ -320,12 +332,19 @@ export class Controleur implements vscode.Disposable {
       this.projet = undefined;
     }
     this.rafraichir();
+    void this.norme.ouvrir(this.projet);
   }
 
   private surEnregistrement(document: vscode.TextDocument): void {
-    if (document.uri.scheme === 'file' && estDuCode(basename(document.uri.fsPath))) {
-      // Un Makefile ou un libft.h tout neuf peut faire apparaître un projet.
-      this.changerDeProjet();
+    const chemin = cheminReel(document.uri);
+    if (!chemin || !estDuCode(basename(chemin))) {
+      return;
+    }
+    // Un Makefile ou un libft.h tout neuf peut faire apparaître un projet.
+    this.changerDeProjet();
+    if (this.projet && estDans(chemin, this.projet.chemin)) {
+      void this.norme.verifier([chemin]);
+      void this.proposerNorminette();
     }
   }
 
@@ -338,41 +357,42 @@ export class Controleur implements vscode.Disposable {
 
   private rafraichir(): void {
     try {
-      this.barre.afficher(this.etat(), this.services.maison.daltonien);
+      this.vue = this.photographier();
+      const course = this.courseAffichee();
+      this.afficherLaBarre();
+      this.onglet.afficher(this.vue);
+      this.boutons.afficher(this.vue, course && (course.fonctions ? new Set(course.fonctions) : 'tout'));
+      this.problemes.afficher(this.vue);
     } catch (erreur) {
       this.services.journal.error(`Affichage : ${message(erreur)}`);
     }
   }
 
-  private etat(): Etat | undefined {
+  private photographier(): Vue | undefined {
     const { depot, maison, journal } = this.services;
     const projet = this.projet;
     if (!projet) {
       return undefined;
     }
-    const enCours = this.course?.projet.chemin === projet.chemin ? this.course : undefined;
-    if (!enCours && depot.synchroniser(projet, maison)) {
+    if (!this.courseAffichee() && depot.synchroniser(projet, maison)) {
       journal.info(`Nouveau résultat de tdf pour ${NOMS[projet.module]}`);
     }
-    const score = depot.lire(projet);
-    return {
-      projet,
-      testeurInstalle: this.testeur() !== undefined,
-      installation: this.telechargement !== undefined,
-      enCours,
-      score,
-      perime: score !== undefined && dateDuCode(projet.chemin) > score.date.getTime(),
-    };
+    return new Vue(projet, depot.lire(projet), fichiersDeCode(projet.chemin));
   }
 
-  private signaler(titre: string, erreur: unknown): void {
-    const { journal } = this.services;
-    journal.error(`${titre} : ${message(erreur)}`);
-    const voir = 'Voir le journal';
-    void vscode.window.showErrorMessage(`${titre} : ${message(erreur)}`, voir).then((choix) => {
-      if (choix === voir) {
-        journal.show();
-      }
-    });
+  private courseAffichee(): Course | undefined {
+    return this.course?.projet.chemin === this.projet?.chemin ? this.course : undefined;
+  }
+
+  private afficherLaBarre(): void {
+    const etat = this.vue && {
+      projet: this.vue.projet,
+      testeurInstalle: this.installateur.testeur() !== undefined,
+      installation: this.installateur.enCours,
+      enCours: this.courseAffichee(),
+      score: this.vue.score,
+      perime: this.vue.perime,
+    };
+    this.barre.afficher(etat, this.services.maison.daltonien);
   }
 }

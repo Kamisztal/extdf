@@ -5,7 +5,7 @@ import { echapper, presenter, type Etat } from '../src/ui/presentation.ts';
 import { fixture } from './outils.ts';
 
 const BASE: Etat = { projet: { module: 'libft', chemin: '/p' }, testeurInstalle: true, installation: false, perime: false };
-const avecScore = (contenu: string, plus: Partial<Etat> = {}): Etat => ({ ...BASE, score: { bilan: lireBilan('libft', contenu), date: new Date(0) }, ...plus });
+const avecScore = (contenu: string, plus: Partial<Etat> = {}): Etat => ({ ...BASE, score: { bilan: lireBilan('libft', contenu), date: new Date(0), retestees: new Map() }, ...plus });
 
 test('affiche le score en rouge et les échecs dans l\'infobulle', () => {
   const vue = presenter(avecScore(fixture('libft.res')));
@@ -31,6 +31,14 @@ test('les autres états proposent la bonne action', () => {
   const enCours = presenter({ ...BASE, enCours: { faits: 12 } });
   assert.equal(enCours.texte, '$(sync~spin) Libft 12/43');
   assert.equal(enCours.commande, 'tdf.arreterTests');
+  assert.equal(presenter({ ...BASE, enCours: { faits: 0, fonctions: ['ft_atoi'] } }).texte, '$(sync~spin) ft_atoi');
+  assert.equal(presenter({ ...BASE, enCours: { faits: 1, fonctions: ['ft_atoi', 'ft_itoa'] } }).texte, '$(sync~spin) Libft 1/2');
+});
+
+test('quelques fonctions testées ne donnent pas un score vert', () => {
+  const vue = presenter(avecScore('T\tatoi\tok\t1\t0\nT\titoa\tskip\t0\t0\tnon sélectionnée\nEND\n'));
+  assert.equal(vue.couleur, 'aucune');
+  assert.match(vue.infobulle, /Seules quelques fonctions/);
 });
 
 test('le texte de tdf ne peut pas injecter de Markdown', () => {
