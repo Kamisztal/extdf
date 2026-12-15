@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { lireBilan } from '../src/noyau/bilan.ts';
+import { echapper, presenter, type Etat } from '../src/ui/presentation.ts';
+import { fixture } from './outils.ts';
+
+const BASE: Etat = { projet: { module: 'libft', chemin: '/p' }, testeurInstalle: true, installation: false, perime: false };
+const avecScore = (contenu: string, plus: Partial<Etat> = {}): Etat => ({ ...BASE, score: { bilan: lireBilan('libft', contenu), date: new Date(0) }, ...plus });
+
+test('affiche le score en rouge et les échecs dans l\'infobulle', () => {
+  const vue = presenter(avecScore(fixture('libft.res')));
+  assert.equal(vue.texte, '🃏 Libft 40/43');
+  assert.equal(vue.couleur, 'echec');
+  assert.equal(vue.commande, 'tdf.lancerTests');
+  assert.match(vue.infobulle, /\*\*UB\*\* ft\\_atoi/);
+  assert.match(vue.infobulle, /ft\\_split · le fichier de tests de tdf ne compile pas/);
+});
+
+test('tout réussi : vert, ou sans couleur si le code a changé', () => {
+  const contenu = 'T\tatoi\tok\t1\t0\nEND\n';
+  assert.equal(presenter(avecScore(contenu)).couleur, 'reussi');
+  assert.match(presenter(avecScore(contenu)).infobulle, /Tout est propre/);
+  const perime = presenter(avecScore(contenu, { perime: true }));
+  assert.equal(perime.couleur, 'aucune');
+  assert.match(perime.infobulle, /ton code a changé depuis/);
+});
+
+test('les autres états proposent la bonne action', () => {
+  assert.equal(presenter(BASE).texte, '🃏 Libft · à tester');
+  assert.equal(presenter({ ...BASE, testeurInstalle: false }).commande, 'tdf.installer');
+  const enCours = presenter({ ...BASE, enCours: { faits: 12 } });
+  assert.equal(enCours.texte, '$(sync~spin) Libft 12/43');
+  assert.equal(enCours.commande, 'tdf.arreterTests');
+});
+
+test('le texte de tdf ne peut pas injecter de Markdown', () => {
+  assert.equal(echapper('[x](command:y) <b> *a*\n# b'), '\\[x\\]\\(command:y\\) \\<b\\> \\*a\\* \\# b');
+});

@@ -1,0 +1,165 @@
+{
+  "name": "tdf-vscode",
+  "displayName": "Le testeur des fous",
+  "description": "Le testeur des fous dans VS Code : ton score Libft, ft_printf, get_next_line ou push_swap dans la barre d'état.",
+  "version": "0.1.0",
+  "publisher": "tdf-vscode",
+  "private": true,
+  "license": "MIT",
+  "icon": "media/icone.png",
+  "galleryBanner": {
+    "color": "#0c0d18",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Testing",
+    "Education"
+  ],
+  "keywords": [
+    "42",
+    "libft",
+    "ft_printf",
+    "get_next_line",
+    "push_swap"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Le testeur compile et exécute le code du projet ouvert."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "tdf.lancerTests",
+        "title": "Lancer les tests",
+        "category": "tdf",
+        "icon": "$(play)"
+      },
+      {
+        "command": "tdf.arreterTests",
+        "title": "Arrêter les tests",
+        "category": "tdf",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "tdf.ouvrirTesteur",
+        "title": "Ouvrir le testeur des fous",
+        "category": "tdf",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "tdf.installer",
+        "title": "Installer le testeur des fous",
+        "category": "tdf"
+      },
+      {
+        "command": "tdf.mettreAJour",
+        "title": "Mettre à jour le testeur des fous",
+        "category": "tdf"
+      },
+      {
+        "command": "tdf.voirJournal",
+        "title": "Voir le journal",
+        "category": "tdf"
+      }
+    ],
+    "configuration": {
+      "title": "Le testeur des fous",
+      "properties": {
+        "tdf.dossierTesteur": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Dossier du testeur des fous (celui qui contient `run.sh`). Vide : l'extension le trouve ou l'installe toute seule."
+        },
+        "tdf.miseAJourAuto": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "Mettre à jour une fois par jour le testeur installé par l'extension. Un testeur que tu as cloné toi-même n'est jamais modifié."
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "tdf.reussi",
+        "description": "Tous les tests passent.",
+        "defaults": {
+          "dark": "#5fd787",
+          "light": "#1a7f37",
+          "highContrast": "#5fd787",
+          "highContrastLight": "#1a7f37"
+        }
+      },
+      {
+        "id": "tdf.echec",
+        "description": "Au moins un test échoue.",
+        "defaults": {
+          "dark": "#ff8787",
+          "light": "#c4302b",
+          "highContrast": "#ff8787",
+          "highContrastLight": "#c4302b"
+        }
+      },
+      {
+        "id": "tdf.reussiDaltonien",
+        "description": "Tous les tests passent, quand les couleurs daltoniennes de tdf sont activées.",
+        "defaults": {
+          "dark": "#5fafff",
+          "light": "#0a5cad",
+          "highContrast": "#5fafff",
+          "highContrastLight": "#0a5cad"
+        }
+      },
+      {
+        "id": "tdf.echecDaltonien",
+        "description": "Au moins un test échoue, quand les couleurs daltoniennes de tdf sont activées.",
+        "defaults": {
+          "dark": "#ff8700",
+          "light": "#a34700",
+          "highContrast": "#ff8700",
+          "highContrastLight": "#a34700"
+        }
+      },
+      {
+        "id": "tdf.accent",
+        "description": "Accent du testeur des fous (thème « Nuit des fous »).",
+        "defaults": {
+          "dark": "#78c8ff",
+          "light": "#0b6bab",
+          "highContrast": "#78c8ff",
+          "highContrastLight": "#0b6bab"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "types": "tsc",
+    "lint": "eslint .",
+    "test": "node --test \"tests/*.test.ts\"",
+    "verif": "npm run types && npm run lint && npm test && npm run build",
+    "vscode:prepublish": "npm run verif && node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "~1.90",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.76.0"
+  }
+}

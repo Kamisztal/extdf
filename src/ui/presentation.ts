@@ -1,0 +1,133 @@
+import type { Bilan, Echec } from '../noyau/bilan.ts';
+import { NOMS, type Projet } from '../noyau/projet.ts';
+import type { Score } from '../tdf/depot.ts';
+
+/** Tout ce que la barre d'état a besoin de savoir. Aucune dépendance à VS Code : testable seul. */
+export interface Etat {
+  projet: Projet;
+  testeurInstalle: boolean;
+  installation: boolean;
+  /** Présent pendant que les tests tournent. */
+  enCours?: { faits: number };
+  score?: Score;
+  /** Le code a été modifié après le dernier test. */
+  perime: boolean;
+}
+
+export type Couleur = 'reussi' | 'echec' | 'accent' | 'aucune';
+export type Commande = 'tdf.installer' | 'tdf.lancerTests' | 'tdf.arreterTests';
+
+export interface Presentation {
+  texte: string;
+  couleur: Couleur;
+  /** Markdown. */
+  infobulle: string;
+  commande?: Commande;
+}
+
+const FOU = '🃏';
+const MAX_ECHECS = 8;
+const MAX_DETAIL = 140;
+const FONCTIONS_LIBFT = 43;
+
+/** Les messages de tdf citent du code C : on neutralise tout ce que Markdown interpréterait. */
+export function echapper(texte: string): string {
+  return texte.replace(/[\\`*_{}[\]()#+\-.!|<>~$&]/g, '\\$&').replace(/\s+/g, ' ');
+}
+
+function couper(texte: string): string {
+  return texte.length > MAX_DETAIL ? `${texte.slice(0, MAX_DETAIL - 1)}…` : texte;
+}
+
+function listeCourte(noms: string[]): string {
+  const visibles = noms.slice(0, MAX_ECHECS).map(echapper).join(', ');
+  const reste = noms.length - MAX_ECHECS;
+  return reste > 0 ? `${visibles} et ${reste} de plus` : visibles;
+}
+
+function ligneEchec(echec: Echec): string {
+  const detail = echec.fauteDuTesteur
+    ? 'le fichier de tests de tdf ne compile pas sur cette machine : ton code n\'a pas été testé'
+    : echec.details[0];
+  return `- **${echec.type}** ${echapper(echec.nom)}${detail ? ` · ${echapper(couper(detail))}` : ''}`;
+}
+
+export function toutEstPropre(bilan: Bilan): boolean {
+  return bilan.total > 0 && bilan.ok === bilan.total && bilan.rendu.length === 0 && !bilan.incomplet;
+}
+
+function quand(date: Date): string {
+  return date.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+}
+
+function blocsDuScore({ bilan, date, evolution }: Score, perime: boolean): string[] {
+  const blocs: string[] = [];
+
+  if (bilan.incomplet) {
+    blocs.push('tdf n\'a pas pu lancer ses tests sur cette machine. Le détail est dans le journal.');
+  } else if (toutEstPropre(bilan)) {
+    blocs.push('**Tout est propre.**');
+  } else if (bilan.echecs.length > 0) {
+    blocs.push('Corrige les rouges d\'abord.');
+  }
+  if (bilan.echecs.length > 0) {
+    const lignes = bilan.echecs.slice(0, MAX_ECHECS).map(ligneEchec);
+    const reste = bilan.echecs.length - MAX_ECHECS;
+    blocs.push([...lignes, ...(reste > 0 ? [`- … et ${reste} de plus`] : [])].join('\n'));
+  }
+  if (bilan.absents.length > 0) {
+    blocs.push(`Pas encore écrites : ${listeCourte(bilan.absents)}`);
+  }
+  if (bilan.rendu.length > 0) {
+    blocs.push(`Rendu à corriger :\n${bilan.rendu.slice(0, MAX_ECHECS).map((r) => `- ${echapper(couper(r))}`).join('\n')}`);
+  }
+  if (evolution?.repares.length) {
+    blocs.push(`Réparé depuis la dernière fois : ${listeCourte(evolution.repares)}`);
+  }
+  if (evolution?.casses.length) {
+    blocs.push(`Cassé depuis la dernière fois : ${listeCourte(evolution.casses)}`);
+  }
+  blocs.push(`Testé le ${quand(date)}${perime ? ' · **ton code a changé depuis**' : ''}`);
+  return blocs;
+}
+
+export function presenter(etat: Etat): Presentation {
+  const nom = NOMS[etat.projet.module];
+  const titre = `**${FOU} Le testeur des fous · ${echapper(nom)}**`;
+  const bulle = (...blocs: string[]) => [titre, ...blocs].join('\n\n');
+
+  if (etat.installation) {
+    return { texte: '$(sync~spin) Installation de tdf', couleur: 'accent', infobulle: bulle('Téléchargement depuis GitHub...') };
+  }
+  if (etat.enCours) {
+    const avance = etat.projet.module === 'libft' ? ` ${etat.enCours.faits}/${FONCTIONS_LIBFT}` : '';
+    return {
+      texte: `$(sync~spin) ${nom}${avance}`,
+      couleur: 'accent',
+      infobulle: bulle('Tests en cours...', '_Clic : arrêter les tests_'),
+      commande: 'tdf.arreterTests',
+    };
+  }
+
+  const suite = etat.testeurInstalle ? '_Clic : lancer les tests_' : '_Clic : installer le testeur_';
+  const commande = etat.testeurInstalle ? 'tdf.lancerTests' : 'tdf.installer';
+
+  if (!etat.score) {
+    return etat.testeurInstalle
+      ? { texte: `${FOU} ${nom} · à tester`, couleur: 'aucune', infobulle: bulle('Pas encore testé.', suite), commande }
+      : { texte: `${FOU} Installer tdf`, couleur: 'aucune', infobulle: bulle('Le testeur n\'est pas installé.', suite), commande };
+  }
+
+  const { bilan } = etat.score;
+  const score = bilan.incomplet ? 'tests impossibles' : `${bilan.ok}/${bilan.total}`;
+  let couleur: Couleur = bilan.ok === bilan.total && !bilan.incomplet ? 'reussi' : 'echec';
+  if (etat.perime) {
+    couleur = 'aucune';
+  }
+  return {
+    texte: `${FOU} ${nom} ${score}${etat.perime ? ' $(history)' : ''}`,
+    couleur,
+    infobulle: bulle(...blocsDuScore(etat.score, etat.perime), suite),
+    commande,
+  };
+}
