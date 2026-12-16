@@ -27,6 +27,8 @@ const contexte = await esbuild.context({
   target: 'node20',
   external: ['vscode'],
   minify: production,
+  // Les erreurs du journal gardent les vrais noms : on sait où chercher.
+  keepNames: true,
   sourcemap: !production,
   logLevel: 'silent',
   plugins: [annonces],

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { join } from 'node:path';
 import { Controleur } from './controleur.ts';
+import type { Services } from './services.ts';
 import { Depot } from './tdf/depot.ts';
 import { DOSSIER_EXTENSION, Installation } from './tdf/installation.ts';
 import { Maison } from './tdf/maison.ts';
@@ -14,18 +15,22 @@ export function activate(contexte: vscode.ExtensionContext): void {
     expliquerWsl(contexte);
     return;
   }
-  const journal = vscode.window.createOutputChannel('Le testeur des fous', { log: true });
-  const controleur = new Controleur({
+  // Créé au premier message : sans projet de 42, VS Code n'affiche pas ce journal dans sa liste.
+  let journal: vscode.LogOutputChannel | undefined;
+  const services: Services = {
     contexte,
     extension: contexte.extensionUri,
-    journal,
+    get journal() {
+      return (journal ??= vscode.window.createOutputChannel('Le testeur des fous', { log: true }));
+    },
     memoire: contexte.globalState,
     installation: new Installation(),
     norminette: new Norminette(),
     maison: new Maison(),
     depot: new Depot(join(DOSSIER_EXTENSION, 'resultats')),
     traceur: new Traceur(contexte.asAbsolutePath(join('ressources', 'traceur.c'))),
-  });
+  };
+  const controleur = new Controleur(services);
   const commandes: Record<string, (nom: string) => unknown> = {
     'tdf.lancerTests': () => controleur.lancer(),
     'tdf.relancerEchecs': () => controleur.relancerLesEchecs(),
@@ -46,11 +51,11 @@ export function activate(contexte: vscode.ExtensionContext): void {
     'tdf.reglages': () => controleur.ouvrirReglages(),
     'tdf.basculerTheme': () => basculerTheme(contexte),
     'tdf.basculerIcones': () => basculerIcones(contexte),
-    'tdf.voirJournal': () => journal.show(),
+    'tdf.voirJournal': () => services.journal.show(),
   };
   contexte.subscriptions.push(
-    journal,
     controleur,
+    { dispose: () => journal?.dispose() },
     ...Object.entries(commandes).map(([nom, lancer]) => vscode.commands.registerCommand(nom, lancer)),
   );
   controleur.demarrer();

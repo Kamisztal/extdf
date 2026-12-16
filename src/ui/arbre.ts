@@ -9,6 +9,8 @@ export interface Noeud {
   icone: string;
   couleur?: string;
   lieu?: Definition;
+  /** Sans lieu : la commande lancée d'un clic. */
+  commande?: string;
   enfants?: Noeud[];
   ouvert?: boolean;
 }
@@ -53,6 +55,8 @@ export class Arbre implements vscode.TreeDataProvider<Noeud>, vscode.Disposable 
         command: 'vscode.open',
         arguments: [adresse(chemin), { selection: new vscode.Range(ligne, 0, ligne, 0) } satisfies vscode.TextDocumentShowOptions],
       };
+    } else if (noeud.commande) {
+      item.command = { title: noeud.titre, command: noeud.commande };
     }
     return item;
   }

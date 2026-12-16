@@ -23,6 +23,8 @@ export interface Rubrique {
   etat: 'ok' | 'ko' | 'note' | 'inconnu';
   resume: string;
   constats: Constat[];
+  /** Commande à lancer d'un clic sur la rubrique. */
+  commande?: string;
 }
 
 export interface Pret {
@@ -133,7 +135,9 @@ function tests({ bilan, perime, situer, fuitesVerifiees }: Dossier): Rubrique {
 
 function norme({ norme: erreurs, parasites, racine }: Dossier): Rubrique {
   if (typeof erreurs === 'string') {
-    return rubrique('Norme', [], '', erreurs === 'coupée' ? 'norminette coupée dans les réglages' : 'norminette absente');
+    return erreurs === 'coupée'
+      ? rubrique('Norme', [], '', 'norminette coupée dans les réglages')
+      : { ...rubrique('Norme', [], '', 'norminette absente · clique pour l\'installer'), commande: 'tdf.installerNorminette' };
   }
   // Un fichier en trop ne sera pas rendu : sa norme ne compte pas.
   const ignores = new Set(parasites.filter(({ aCompiler }) => !aCompiler).map(({ chemin }) => `${racine}/${chemin}`));

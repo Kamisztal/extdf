@@ -66,7 +66,10 @@ async function basculer(reglage: string, valeur: string, contexte: vscode.Extens
   } else {
     const { globalValue, workspaceValue } = vscode.workspace.getConfiguration('workbench').inspect<string>(reglage) ?? {};
     await memoire.update(cle, workspaceValue ?? globalValue);
-    noter(reglage, valeur, globalValue, fichierDesReglages(contexte));
+    // À distance (SSH, WSL), ces réglages sont sur l'autre ordinateur : le script de désinstallation ne les verrait pas.
+    if (!vscode.env.remoteName) {
+      noter(reglage, valeur, globalValue, fichierDesReglages(contexte));
+    }
     await changer('workbench', reglage, valeur);
   }
 }

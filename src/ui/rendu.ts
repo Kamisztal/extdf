@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { expliquer, parasites, type Parasite } from '../noyau/fichiers.ts';
 import type { Projet } from '../noyau/projet.ts';
 import { estActif } from '../reglages.ts';
-import { message } from '../services.ts';
+import { message, type Services } from '../services.ts';
 import { lireDepot, type EtatDuDepot } from '../tdf/git.ts';
 import { surveiller } from '../tdf/surveillance.ts';
 import { adresse } from './chemins.ts';
@@ -20,7 +20,7 @@ function lire(chemin: string): string {
 
 /** Ce que l'étudiant va rendre, vu par git. Met en rouge les fichiers en trop. */
 export class Rendu implements vscode.FileDecorationProvider, vscode.Disposable {
-  private readonly journal: vscode.LogOutputChannel;
+  private readonly services: Services;
   private readonly decorations = new vscode.EventEmitter<undefined>();
   private readonly changement = new vscode.EventEmitter<void>();
   private readonly inscription: vscode.Disposable;
@@ -42,8 +42,8 @@ export class Rendu implements vscode.FileDecorationProvider, vscode.Disposable {
   oublies: string[] = [];
   git: EtatDuDepot['git'];
 
-  constructor(journal: vscode.LogOutputChannel) {
-    this.journal = journal;
+  constructor(services: Services) {
+    this.services = services;
     this.inscription = vscode.window.registerFileDecorationProvider(this);
   }
 
@@ -61,7 +61,7 @@ export class Rendu implements vscode.FileDecorationProvider, vscode.Disposable {
       try {
         depot = await lireDepot(projet.chemin);
       } catch (erreur) {
-        this.journal.warn(`Lecture des fichiers à rendre : ${message(erreur)}`);
+        this.services.journal.warn(`Lecture des fichiers à rendre : ${message(erreur)}`);
       }
     }
     if (numero === this.lecture) {

@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { fichiersDeCode } from '../noyau/code.ts';
 import { lireCoups, type Strategie } from '../noyau/piles.ts';
 import type { Projet } from '../noyau/projet.ts';
+import { dossierTemporaire } from './temporaire.ts';
 
 const executer = promisify(execFile);
 const DELAI_MAKE = 60_000;
@@ -63,7 +63,7 @@ export class PushSwap {
       return this.copie.dossier;
     }
     this.dispose();
-    const dossier = mkdtempSync(join(tmpdir(), 'tdf-vscode-piles-'));
+    const dossier = dossierTemporaire('piles-');
     try {
       cpSync(projet.chemin, dossier, {
         recursive: true,

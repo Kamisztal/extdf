@@ -1,6 +1,6 @@
 // Tourne à l'intérieur de VS Code, un projet par fenêtre (voir lancer.mjs).
 const assert = require('node:assert/strict');
-const { writeFileSync } = require('node:fs');
+const { rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vscode = require('vscode');
 
@@ -37,6 +37,13 @@ const SUITES = {
     await editeur.edit((edition) => edition.insert(new vscode.Position(4, 0), '\tprintf("x");\n'));
     await attendre('la fonction interdite soulignée', () => vscode.languages.getDiagnostics(editeur.document.uri)
       .some(({ message, severity }) => message.includes('printf') && severity === vscode.DiagnosticSeverity.Warning));
+    // Un fichier écrit par le terminal, jamais ouvert ici.
+    const ailleurs = join(DOSSIER, 'ft_isalpha.c');
+    const interdites = () => vscode.languages.getDiagnostics(vscode.Uri.file(ailleurs)).filter(({ message }) => message.includes('puts'));
+    writeFileSync(ailleurs, 'int\tft_isalpha(int c)\n{\n\tputs("x");\n\treturn (c);\n}\n');
+    await attendre('le fichier du terminal relu', () => interdites().length === 1);
+    rmSync(ailleurs);
+    await attendre('le fichier supprimé oublié', () => interdites().length === 0);
     await vscode.commands.executeCommand('tdf.header42');
     assert.match(editeur.document.getText(), /By: marvin <marvin@42\.fr>/);
     await vscode.commands.executeCommand('tdf.reglages');

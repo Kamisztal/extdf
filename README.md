@@ -30,7 +30,7 @@ Pour ft_printf, get_next_line et push_swap, le bouton est sur la fonction princi
 
 - **Mode watch** : quand tu enregistres une fonction de ta Libft, elle est retestée toute seule. Survole le score dans la barre d'état pour l'activer ou le couper.
 - **Survol** : passe la souris sur une fonction du sujet pour voir ce qu'elle doit faire, son état et les cas qui échouent. Jamais la solution.
-- **Header 42** : inséré dans les nouveaux fichiers créés depuis VS Code, mis à jour à l'enregistrement. `Ctrl+Alt+H` l'ajoute à un fichier existant. Ton login et ton mail viennent de tes fichiers ou des réglages. Dans un projet à deux, l'extension te demande une fois qui tu es. Si une autre extension de header est installée, elle garde la main.
+- **Header 42** : inséré dans les nouveaux fichiers créés depuis VS Code, mis à jour à l'enregistrement. `Ctrl+Alt+H` l'ajoute à un fichier existant, dans un projet testé par tdf. Ton login et ton mail viennent de tes fichiers ou des réglages. Dans un projet à deux, l'extension te demande une fois qui tu es. Si une autre extension de header est installée, elle garde la main.
 
 ### Dans le panneau du fou
 
@@ -46,7 +46,7 @@ Dans l'explorateur, les fichiers qui n'ont rien à faire dans le rendu sont en r
 
 **Passer un examen blanc** ouvre le vrai examshell de tdf. Règle-le, choisis « Commencer », et VS Code se range tout seul : ton fichier à gauche, le sujet à droite, l'examshell en bas, et le chrono avec ta note dans la barre d'état. `grademe`, `status` et `finish` sont aussi des boutons sous le sujet. C'est toujours tdf qui choisit les exercices, corrige et note.
 
-Avec le réglage « Conditions réelles » de l'examshell, les suggestions et Copilot sont coupés dans les fichiers de l'examen, et seulement là. L'extension ne peut pas fermer le panneau de discussion de Copilot : à toi de ne pas tricher.
+Avec le réglage « Conditions réelles » de l'examshell, les suggestions sont coupées dans les fichiers de l'examen, et Copilot dans tout VS Code. Tout revient comme avant à la fin de l'examen, ou au démarrage suivant si VS Code s'est fermé au milieu.
 
 **S'entraîner sur un exercice** ouvre la banque de tdf : choisis un exercice par son nom, son niveau ou au hasard, écris-le, puis clique sur « Corriger ».
 
@@ -70,11 +70,11 @@ L'icône en forme de fiole, à gauche, montre tous les tests. Tu peux en relance
 | 🃏 Libft 41/43 | Ton score. Survole-le pour voir les échecs, clique pour relancer |
 | 🃏 Libft 41/43 ↺ | Ton code a changé depuis ce test |
 
-Survole le score pour ouvrir le vrai menu de tdf, le mode watch ou les réglages. Toutes les commandes sont dans la palette (`Cmd+Maj+P`), sous « tdf ».
+À côté, « tdf » ouvre le vrai menu du testeur des fous. Survole le score pour le mode watch ou les réglages. Toutes les commandes sont dans la palette (`Cmd+Maj+P`), sous « tdf ».
 
 Les tests lancés depuis l'extension ne rapportent ni XP ni Octets pour Libft et ft_printf : pour faire progresser ton chevalier, passe par le menu de tdf.
 
-Il faut `bash`, `cc`, `make` et `git`, sur macOS ou Linux, et Python 3.10 ou plus pour la norminette. Sous Windows, ouvre ton projet dans WSL.
+Il faut `bash`, `cc`, `make` et `git`, sur macOS ou Linux, et Python 3.10 ou plus pour la norminette. Sous Linux, installe VS Code avec le paquet `.deb` ou `.rpm` : la version Flatpak ne voit pas ces outils. Sous Windows, ouvre ton projet dans WSL.
 
 ### Les réglages
 
@@ -86,7 +86,9 @@ En haut de la page, « tdf dans ce projet » coupe l'extension pour un seul proj
 
 ### Désinstaller
 
-L'extension retire ce qu'elle avait installé (tdf, la norminette, ses résultats) au redémarrage de VS Code et te rend ton thème d'avant. Elle garde tes exercices d'exam, dans `~/.tdf-vscode`, et ne touche jamais à ta sauvegarde tdf.
+L'extension retire ce qu'elle avait installé (tdf, la norminette, ses résultats) au redémarrage de VS Code et te rend ton thème d'avant. Elle garde tes exercices d'exam, dans `~/.tdf-vscode`, et ne touche jamais à ta sauvegarde tdf. Si tu réinstalles l'extension, tu les retrouves.
+
+tdf et la norminette prennent environ 50 Mo dans `~/.tdf-vscode`. Ce dossier est partagé par tous les VS Code du même ordinateur (Cursor, par exemple) : désinstaller l'extension d'un côté l'enlève aussi de l'autre.
 
 ## Limites connues sur macOS (tdf 3.9.0)
 

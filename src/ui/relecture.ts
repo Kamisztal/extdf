@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { relire, type Remarque, type Source } from '../noyau/relecture.ts';
 import type { Module } from '../noyau/projet.ts';
@@ -9,6 +9,8 @@ import { adresse, cheminReel } from './chemins.ts';
 export class Relecture implements vscode.Disposable {
   private readonly collection = vscode.languages.createDiagnosticCollection('tdf-code');
   remarques: Remarque[] = [];
+  /** Les fichiers déjà lus : pendant la frappe, seul le fichier modifié change. */
+  private readonly lus = new Map<string, { date: number; source: Source }>();
 
   afficher(module: Module | undefined, aRelire: string[]): void {
     const sources = module ? aRelire.filter((chemin) => /\.[ch]$/.test(chemin)).flatMap((chemin) => this.source(chemin)) : [];
@@ -36,9 +38,20 @@ export class Relecture implements vscode.Disposable {
   /** Le texte de l'éditeur s'il est ouvert, même pas enregistré. Sinon celui du disque. */
   private source(chemin: string): Source[] {
     const ouvert = vscode.workspace.textDocuments.find((document) => document.isDirty && cheminReel(document.uri) === chemin);
+    if (ouvert) {
+      return [{ chemin, contenu: ouvert.getText() }];
+    }
     try {
-      return [{ chemin, contenu: ouvert?.getText() ?? readFileSync(chemin, 'utf8') }];
+      const date = statSync(chemin).mtimeMs;
+      const lu = this.lus.get(chemin);
+      if (lu?.date === date) {
+        return [lu.source];
+      }
+      const source = { chemin, contenu: readFileSync(chemin, 'utf8') };
+      this.lus.set(chemin, { date, source });
+      return [source];
     } catch {
+      this.lus.delete(chemin);
       return [];
     }
   }

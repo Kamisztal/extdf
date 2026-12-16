@@ -1,5 +1,26 @@
 # Historique
 
+## 1.0.1
+
+- Le bouton « tdf » est de retour dans la barre d'état : il ouvre le menu du testeur des fous.
+
+Corrigé :
+
+- Réinstaller tdf après une désinstallation garde tes exercices d'exam et de la banque.
+- get_next_line et push_swap : un ancien résultat, ou celui d'un autre projet, ne peut plus s'afficher comme neuf quand tdf s'arrête trop tôt.
+- Les tests n'attendent plus la mise à jour de tdf quand le réseau est lent. Un tdf qui ne peut plus se mettre à jour le dit et se réinstalle d'un clic.
+- Conditions réelles : Copilot est coupé partout pendant l'examen (discussion, Ctrl+I, « Generate code »), puis remis comme avant.
+- Un fichier changé par le terminal, git ou vim est revérifié tout de suite. Un fichier supprimé n'est plus « jamais compilé par le Makefile ».
+- S'il manque `cc`, `make` ou `git`, ou si VS Code vient de Flatpak, l'extension dit quoi faire.
+- Un testeur trouvé à côté du projet n'est lancé qu'avec ton accord.
+- Une question fermée sans répondre (installer tdf, la norminette) revient la fois d'après. « Norme : norminette absente » s'installe d'un clic.
+- Barre d'état : rouge seulement quand quelque chose est cassé, aussi pour ft_printf, get_next_line et push_swap.
+- Header 42 : le login et le mail sont déjà remplis quand l'ordinateur les connaît.
+- push_swap pas à pas : les nombres tapés pendant un lancement ne sont plus effacés.
+- Le journal est lisible : des lignes entières, sans codes de couleur.
+- Désinstaller ne laisse plus de virgule en trop dans `settings.json`, et rend aussi le thème des profils de VS Code.
+- Fermer VS Code pendant un test arrête tout de suite les programmes lancés, et les vieux dossiers temporaires sont effacés.
+
 ## 1.0.0
 
 Nouveau :

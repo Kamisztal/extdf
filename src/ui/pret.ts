@@ -31,8 +31,9 @@ export class PanneauPret implements vscode.Disposable {
     }
     const { aCorriger } = pret;
     this.arbre.afficher(
-      pret.rubriques.map(({ titre, resume, etat, constats }): Noeud => ({
+      pret.rubriques.map(({ titre, resume, etat, constats, commande }): Noeud => ({
         titre,
+        commande,
         detail: resume,
         ...ICONES[etat],
         ouvert: etat === 'ko',

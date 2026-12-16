@@ -125,6 +125,8 @@ export class Norminette {
         // Absent, trop vieux ou sans venv : on essaie le suivant.
       }
     }
-    throw new Error('il faut Python 3.10 ou plus récent, avec le module venv');
+    throw new Error(process.platform === 'linux'
+      ? 'il faut Python 3.10 ou plus récent avec son module venv (sur Ubuntu ou Debian : sudo apt install python3-venv). Sur un poste de 42, la norminette est déjà installée'
+      : 'il faut Python 3.10 ou plus récent, par exemple celui de python.org');
   }
 }

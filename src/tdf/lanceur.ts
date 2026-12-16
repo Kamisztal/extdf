@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { lireBilan, type Bilan } from '../noyau/bilan.ts';
-import type { Module, Projet } from '../noyau/projet.ts';
+import { cheminTeste, lireBilan, type Bilan } from '../noyau/bilan.ts';
+import type { Projet } from '../noyau/projet.ts';
 import type { Testeur } from './installation.ts';
 import type { Maison } from './maison.ts';
+import { dossierTemporaire } from './temporaire.ts';
 import { fonctionsQuiFuient, type Traceur } from './traceur.ts';
 
 export interface Options {
@@ -43,11 +44,26 @@ function lire(fichier: string): string | undefined {
 }
 
 /**
+ * get_next_line et push_swap écrivent dans ~/.testeur_des_fous, à la place du résultat d'avant. Si tdf s'arrête
+ * avant d'y toucher, ou si un autre terminal teste un autre projet, ce qu'on y lit n'est pas notre résultat.
+ */
+function neufSeulement(fichier: string, projet: Projet): () => string | undefined {
+  const ecriture = () => statSync(fichier, { throwIfNoEntry: false })?.mtimeMs;
+  const avant = ecriture();
+  return () => {
+    const contenu = ecriture() === avant ? undefined : lire(fichier);
+    const teste = contenu && cheminTeste(contenu);
+    return teste && teste !== projet.chemin ? undefined : contenu;
+  };
+}
+
+/**
  * Comment obtenir le .res de chaque module sans l'interface de tdf (vérifié sur la 3.9.0).
  * Libft et printf ne l'écrivent dans ~/.testeur_des_fous que depuis l'interface : on le prend
  * à la source. Effet voulu : ces lancements ne touchent pas à la progression du joueur.
  */
-function recette(module: Module, temporaire: string, maison: Maison, complet: boolean): Recette {
+function recette(projet: Projet, temporaire: string, maison: Maison, complet: boolean): Recette {
+  const { module } = projet;
   switch (module) {
     case 'libft': {
       const build = () => {
@@ -67,7 +83,7 @@ function recette(module: Module, temporaire: string, maison: Maison, complet: bo
     }
     case 'gnl':
     case 'push_swap':
-      return { options: [], resultat: () => lire(join(maison.dossier, 'derniere', `${module}.res`)) };
+      return { options: [], resultat: neufSeulement(join(maison.dossier, 'derniere', `${module}.res`), projet) };
   }
 }
 
@@ -81,8 +97,8 @@ export function environnement(temporaire: string, dossierNorminette = ''): NodeJ
 export async function lancerTests(options: Options): Promise<string> {
   const { testeur, projet, maison, signal, surSortie, surAvance } = options;
   const fonctions = (options.fonctions ?? []).map((nom) => nom.replace(/^ft_/, ''));
-  const temporaire = mkdtempSync(join(tmpdir(), 'tdf-vscode-'));
-  const { options: arguments_, resultat, build } = recette(projet.module, temporaire, maison, fonctions.length === 0);
+  const temporaire = dossierTemporaire();
+  const { options: arguments_, resultat, build } = recette(projet, temporaire, maison, fonctions.length === 0);
   let vu = 0;
   const suivi = setInterval(() => {
     const contenu = projet.module === 'libft' ? resultat() : undefined;
@@ -103,7 +119,7 @@ export async function lancerTests(options: Options): Promise<string> {
     const contenu = resultat();
     // 0 : tout est propre. 1 : des tests échouent. Le reste : tdf n'a pas pu travailler.
     if (code > 1 || !contenu || !lireBilan(projet.module, contenu).termine) {
-      throw new Error(`tdf s'est arrêté avant la fin (code ${code})`);
+      throw new Error(`tdf s'est arrêté avant la fin (code ${code}). La raison est dans le journal`);
     }
     return await localiserLesFuites(contenu, build?.(), options);
   } finally {
@@ -136,6 +152,14 @@ export interface Execution {
   surSortie: (texte: string) => void;
 }
 
+/** De quoi arrêter tout de suite chaque programme encore en route. */
+const enRoute = new Set<() => void>();
+
+/** Quand VS Code se ferme : plus le temps d'attendre que les programmes s'arrêtent d'eux-mêmes. */
+export function toutArreter(): void {
+  enRoute.forEach((tuer) => tuer());
+}
+
 /** Lance bash dans son propre groupe et rend son code de sortie. */
 export function executer(args: string[], { cwd, env, signal, surSortie }: Execution): Promise<number> {
   return new Promise((resoudre, rejeter) => {
@@ -148,13 +172,16 @@ export function executer(args: string[], { cwd, env, signal, surSortie }: Execut
         // Le groupe est déjà terminé.
       }
     };
+    const achever = () => tuer('SIGKILL');
+    enRoute.add(achever);
     let secours: NodeJS.Timeout | undefined;
     const arreter = () => {
       tuer('SIGTERM');
-      secours = setTimeout(() => tuer('SIGKILL'), 2000);
+      secours = setTimeout(achever, 2000);
     };
     const finir = () => {
       clearTimeout(secours);
+      enRoute.delete(achever);
       signal.removeEventListener('abort', arreter);
     };
 

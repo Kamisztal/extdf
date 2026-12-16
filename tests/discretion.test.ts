@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ecrireHeader, lireDate, trouverAuteur, type Header } from '../src/noyau/header42.ts';
-import { Installation, tropAncien } from '../src/tdf/installation.ts';
+import { Installation, TRAVAIL, tropAncien } from '../src/tdf/installation.ts';
 import { dossierTemporaire, ecrire } from './outils.ts';
 
 /** L'extension se fait oublier : hors 42, chez les autres, et après son départ. */
@@ -59,7 +59,10 @@ test('trouve un tdf cloné à côté du projet, après la commande et son propre
   const tdf = (version: string) => ({ 'run.sh': '', 'moteur/version.h': `# define TDF_VERSION "${version}"\n` });
   const installation = new Installation(join(racine, 'ext/testeur_des_fous'), join(racine, 'bin/tdf'));
   ecrire(join(racine, 'cursus/testeur_des_fous'), tdf('3.8.2'));
-  const voisin = installation.trouver('', join(racine, 'cursus/libft'))!;
+  const projet = join(racine, 'cursus/libft');
+  // Pas lancé tant que l'étudiant n'a pas dit oui.
+  assert.equal(installation.trouver('', projet), undefined);
+  const voisin = installation.trouver('', projet, [installation.voisin(projet)!])!;
   assert.deepEqual(voisin, { racine: join(racine, 'cursus/testeur_des_fous'), gere: false });
   assert.equal(tropAncien(voisin), true);
   ecrire(join(racine, 'ext/testeur_des_fous'), tdf('3.10.0'));
@@ -68,7 +71,7 @@ test('trouve un tdf cloné à côté du projet, après la commande et son propre
   assert.equal(tropAncien(clone), false);
 });
 
-const { desinstaller } = createRequire(import.meta.url)('../ressources/desinstaller.js') as { desinstaller: (maison: string) => void };
+const { desinstaller, TRAVAIL: gardes } = createRequire(import.meta.url)('../ressources/desinstaller.js') as { desinstaller: (maison: string) => void; TRAVAIL: string[] };
 
 test('désinstaller : rend la place et le thème, garde le code de l\'étudiant', (t) => {
   const racine = dossierTemporaire(t);
@@ -88,6 +91,33 @@ test('désinstaller : rend la place et le thème, garde le code de l\'étudiant'
   assert.deepEqual(readdirSync(join(racine, '.tdf-vscode')), ['testeur_des_fous']);
   assert.deepEqual(readdirSync(join(racine, '.tdf-vscode/testeur_des_fous')), ['banque_travail']);
   assert.equal(existsSync(join(racine, '.testeur_des_fous/save.txt')), true);
+});
+
+test('désinstaller : pas de virgule en trop, même dans un profil de VS Code', (t) => {
+  const racine = dossierTemporaire(t);
+  const note = JSON.stringify({
+    colorTheme: { fichier: join(racine, 'User/settings.json'), valeur: 'tdf-nuit-des-fous' },
+    iconTheme: { fichier: join(racine, 'User/settings.json'), valeur: 'tdf-icones' },
+  });
+  const theme = '"workbench.colorTheme": "tdf-nuit-des-fous"';
+  const icones = '"workbench.iconTheme": "tdf-icones"';
+  const cas: [string, object][] = [
+    [`{\n  "a": 1,\n  ${theme},\n  ${icones}\n}\n`, { a: 1 }],
+    [`{\n  ${theme},\n  "a": 1,\n  ${icones}\n}\n`, { a: 1 }],
+    [`{\n  ${icones},\n  ${theme}\n}\n`, {}],
+    [`{ ${theme} }`, {}],
+  ];
+  for (const [texte, attendu] of cas) {
+    for (const reglages of ['User/settings.json', 'User/profiles/ab12/settings.json']) {
+      ecrire(racine, { '.tdf-vscode/apparence.json': note, [reglages]: texte });
+      desinstaller(racine);
+      assert.deepEqual(JSON.parse(readFileSync(join(racine, reglages), 'utf8')), attendu);
+    }
+  }
+});
+
+test('l\'installation et la désinstallation gardent les mêmes dossiers', () => {
+  assert.deepEqual(gardes, TRAVAIL);
 });
 
 test('désinstaller : le tdf du terminal reste en place, et tout part s\'il n\'y a rien à garder', (t) => {

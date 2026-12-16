@@ -100,6 +100,7 @@ static const char	*situer_appel(void *retour)
 	static int		connus;
 	char			ligne[1024];
 	char			*fichier;
+	char			*fonction;
 	int				i;
 
 	i = 0;
@@ -112,8 +113,11 @@ static const char	*situer_appel(void *retour)
 	/* Selon le système, le chemin est complet ou réduit au nom du fichier. */
 	fichier = strrchr(ligne, '/');
 	fichier = fichier ? fichier + 1 : ligne;
+	/* Sous Linux, la libc donne aussi ses lignes : « libc-start.c:360:__libc_start_main_impl ». */
+	fonction = strrchr(fichier, ':');
 	lieux[i].retour = retour;
-	if (strstr(fichier, ".c:") && strncmp(fichier, "tests.c:", 8) != 0 && strncmp(fichier, "traceur.c:", 10) != 0)
+	if (strstr(fichier, ".c:") && strncmp(fichier, "tests.c:", 8) != 0 && strncmp(fichier, "traceur.c:", 10) != 0
+		&& !(fonction && strncmp(fonction, ":__", 3) == 0))
 		snprintf(lieux[i].texte, sizeof(lieux[i].texte), "%s", fichier);
 	connus++;
 	return (lieux[i].texte);

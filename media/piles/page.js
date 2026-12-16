@@ -214,10 +214,9 @@ window.addEventListener('message', ({ data }) => {
   un('position').max = String(data.coups.length);
   un('strategie').value = data.strategie;
   un('nombres').setAttribute('aria-invalid', 'false');
-  if (data.nombres.length <= 20) {
-    un('nombres').value = data.nombres.join(' ');
-  } else {
-    un('nombres').value = '';
+  // Le résultat arrive pendant que l'étudiant tape déjà d'autres nombres : on ne les efface pas.
+  if (document.activeElement !== un('nombres')) {
+    un('nombres').value = data.nombres.length <= 20 ? data.nombres.join(' ') : '';
   }
   montrer();
   if (!data.enCours && !data.probleme && data.coups.length > 0) {

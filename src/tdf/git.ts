@@ -31,14 +31,17 @@ export async function lireDepot(dossier: string): Promise<EtatDuDepot> {
   } catch {
     return { fichiers: parcourir(dossier).map((chemin) => ({ chemin, suivi: true })) };
   }
-  const [nouveaux, changes, nonPousses] = await Promise.all([
+  const [supprimes, nouveaux, changes, nonPousses] = await Promise.all([
+    git(dossier, 'ls-files', '-z', '--deleted'),
     git(dossier, 'ls-files', '-z', '--others', '--exclude-standard'),
     git(dossier, 'diff', '--name-only', '-z', '--relative', 'HEAD').catch(() => suivis),
     git(dossier, 'rev-list', '--count', '@{upstream}..HEAD').then(([nombre]) => Number(nombre), () => undefined),
   ]);
+  // git suit encore un fichier supprimé tant que la suppression n'est pas dans un commit.
+  const partis = new Set(supprimes);
   return {
     fichiers: [
-      ...suivis.map((chemin) => ({ chemin, suivi: true })),
+      ...suivis.filter((chemin) => !partis.has(chemin)).map((chemin) => ({ chemin, suivi: true })),
       ...nouveaux.filter((chemin) => !estProduit(chemin)).map((chemin) => ({ chemin, suivi: false })),
     ],
     git: { nonCommites: changes, nonPousses },
@@ -46,7 +49,7 @@ export async function lireDepot(dossier: string): Promise<EtatDuDepot> {
 }
 
 /** Ce que la compilation fabrique : jamais rendu, jamais signalé. */
-function estProduit(nom: string): boolean {
+export function estProduit(nom: string): boolean {
   return /\.(o|a|d)$/.test(nom);
 }
 

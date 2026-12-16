@@ -1,4 +1,7 @@
+import { execFile } from 'node:child_process';
+import { userInfo } from 'node:os';
 import { basename } from 'node:path';
+import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { changer, estActif, texteDe } from '../reglages.ts';
 import {
@@ -13,6 +16,16 @@ const PLACE_DU_HEADER = new vscode.Range(0, 0, LIGNES_DU_HEADER, 0);
 
 function mailDe(login: string): string {
   return `${login}@student.42.fr`;
+}
+
+/** Le mail de 42 que l'étudiant a déjà donné à git, s'il y en a un. */
+async function mailDeGit(): Promise<string | undefined> {
+  try {
+    const { stdout } = await promisify(execFile)('git', ['config', '--global', 'user.email']);
+    return /@student\.42\S*/.test(stdout) ? stdout.trim() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Insère le header de 42 dans les nouveaux fichiers et le met à jour à chaque enregistrement. */
@@ -154,9 +167,15 @@ export class Header42 implements vscode.Disposable {
   }
 
   private async demander(): Promise<Identite | undefined> {
-    const login = (await vscode.window.showInputBox({ prompt: 'Ton login 42, pour le header', ignoreFocusOut: true }))?.trim();
+    const mailConnu = await mailDeGit();
+    const login = (await vscode.window.showInputBox({
+      prompt: 'Ton login 42, pour le header',
+      // Sur les postes de l'école, sous Linux, le nom de la session est le login.
+      value: mailConnu?.split('@')[0] ?? (process.platform === 'linux' ? userInfo().username : ''),
+      ignoreFocusOut: true,
+    }))?.trim();
     const mail = login && (await vscode.window.showInputBox({
-      prompt: 'Ton mail 42', value: mailDe(login), ignoreFocusOut: true,
+      prompt: 'Ton mail 42', value: mailConnu?.startsWith(`${login}@`) ? mailConnu : mailDe(login), ignoreFocusOut: true,
     }))?.trim();
     return login && mail ? this.retenir({ login, mail }) : undefined;
   }

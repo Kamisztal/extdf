@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { parasites, type Contexte } from '../src/noyau/fichiers.ts';
 import { actualiserHeader, dateDeHeader, ecrireHeader, lireHeader, nouveauHeader } from '../src/noyau/header42.ts';
@@ -93,6 +95,10 @@ test('git : sépare ce qui est suivi, nouveau, ignoré, modifié et pas envoyé'
   const etat = await lireDepot(racine);
   assert.deepEqual(etat.fichiers.filter(({ suivi }) => !suivi).map(({ chemin }) => chemin.normalize('NFC')).sort(), ['.gitignore', 'été.c']);
   assert.deepEqual(etat.git?.nonCommites, ['ft_atoi.c']);
+
+  // Supprimé du disque, pas encore de git : il n'est plus à rendre.
+  rmSync(join(racine, 'ft_atoi.c'));
+  assert.equal((await lireDepot(racine)).fichiers.some(({ chemin }) => chemin === 'ft_atoi.c'), false);
 });
 
 test('header : l\'identité reprise d\'un autre fichier n\'emporte pas son nom', () => {

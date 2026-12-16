@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, renameSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import type { Module } from '../src/noyau/projet.ts';
-import { Installation, version } from '../src/tdf/installation.ts';
-import { lancerTests, TestsArretes } from '../src/tdf/lanceur.ts';
+import { CloneAbime, Installation, version } from '../src/tdf/installation.ts';
+import { lancerTests, TestsArretes, toutArreter } from '../src/tdf/lanceur.ts';
 import { Maison } from '../src/tdf/maison.ts';
+import { empechement } from '../src/tdf/outils.ts';
 import { surveiller } from '../src/tdf/surveillance.ts';
-import { dossierTemporaire, ecrire } from './outils.ts';
+import { menage } from '../src/tdf/temporaire.ts';
+import { dossierTemporaire, ecrire, fixture } from './outils.ts';
 
 const VERSION_H = '# define TDF_VERSION "9.9.9"\n';
 
@@ -51,6 +53,20 @@ test('une erreur de tdf n\'est jamais prise pour un score', async (t) => {
   await assert.rejects(monter(t, 'printf', 'printf "S\\tOK\\tx\\t\\n" > "$5" ; exit 1').tests(), /avant la fin/);
 });
 
+test('get_next_line : un vieux résultat ou celui d\'un autre projet n\'est jamais pris pour le nouveau', async (t) => {
+  const essayer = (script: string, teste?: string) => {
+    const bac = monter(t, 'gnl', script);
+    const res = fixture('gnl.res').replace('/home/fou/projets/get_next_line', teste ?? join(bac.racine, 'projet'));
+    ecrire(bac.racine, { 'maison/derniere/gnl.res': res, neuf: res });
+    return bac.tests();
+  };
+  const ecrireLeResultat = 'r="$(dirname "$0")/.."; sleep 0.05; cat "$r/neuf" > "$r/maison/derniere/gnl.res"; exit 1';
+  assert.match(await essayer(ecrireLeResultat), /^F\t/m);
+  // tdf s'est arrêté avant de toucher à son fichier : il lui manque un outil, par exemple.
+  await assert.rejects(essayer('exit 1'), /avant la fin/);
+  await assert.rejects(essayer(ecrireLeResultat, '/ailleurs'), /avant la fin/);
+});
+
 test('arrêter tue aussi les programmes lancés par tdf', async (t) => {
   const { tests, arret, sortie } = monter(t, 'libft', 'sleep 60 & echo $! ; wait');
   const fin = tests();
@@ -60,6 +76,35 @@ test('arrêter tue aussi les programmes lancés par tdf', async (t) => {
   arret.abort();
   await assert.rejects(fin, TestsArretes);
   assert.throws(() => process.kill(Number(sortie().trim()), 0), { code: 'ESRCH' });
+});
+
+test('fermer VS Code tue tout de suite, même un programme qui ignore SIGTERM', async (t) => {
+  const { tests, sortie } = monter(t, 'libft', 'trap "" TERM ; sleep 60 & echo $! ; wait');
+  const fin = tests();
+  while (!sortie()) {
+    await new Promise((suite) => setTimeout(suite, 20));
+  }
+  toutArreter();
+  await assert.rejects(fin);
+  assert.throws(() => process.kill(Number(sortie().trim()), 0), { code: 'ESRCH' });
+});
+
+test('dit quel outil manque, et quoi faire', (t) => {
+  const racine = dossierTemporaire(t);
+  assert.equal(empechement(), undefined);
+  assert.match(empechement({ PATH: racine }, 'linux')!, /Il manque bash, cc, make, git .*build-essential/);
+  assert.match(empechement({ PATH: racine }, 'darwin')!, /xcode-select/);
+  assert.match(empechement({ PATH: racine, FLATPAK_ID: 'com.visualstudio.code' }, 'linux')!, /Flatpak/);
+});
+
+test('le ménage ne retire que nos vieux dossiers', (t) => {
+  const racine = dossierTemporaire(t);
+  ecrire(racine, { 'tdf-vscode-vieux/x': '', 'tdf-vscode-neuf/x': '', 'autre/x': '' });
+  const hier = new Date(Date.now() - 2 * 24 * 3600 * 1000);
+  utimesSync(join(racine, 'tdf-vscode-vieux'), hier, hier);
+  utimesSync(join(racine, 'autre'), hier, hier);
+  menage(racine);
+  assert.deepEqual(readdirSync(racine).sort(), ['autre', 'tdf-vscode-neuf']);
 });
 
 test('installe, retrouve et met à jour son clone', async (t) => {
@@ -82,6 +127,21 @@ test('installe, retrouve et met à jour son clone', async (t) => {
   git('commit', '-am', 'deux');
   await installation.mettreAJour(testeur);
   assert.equal(version(testeur), '10.0.0');
+
+  // Après une désinstallation, il ne reste que le travail de l'étudiant : réinstaller le garde.
+  const clone = join(racine, 'ext/testeur_des_fous');
+  ecrire(clone, { 'exam/etat': '1', 'banque_travail/exam/inter/inter.c': 'int x;', 'run.sh': 'cassé' });
+  // Une mise à jour impossible sur ce clone modifié se signale à part : le réseau n'y est pour rien.
+  ecrire(origine, { 'run.sh': 'trois' });
+  git('commit', '-am', 'trois');
+  await assert.rejects(installation.mettreAJour(testeur), CloneAbime);
+  await installation.installer();
+  assert.equal(readFileSync(join(clone, 'run.sh'), 'utf8'), 'trois');
+  assert.equal(readFileSync(join(clone, 'banque_travail/exam/inter/inter.c'), 'utf8'), 'int x;');
+  assert.equal(existsSync(join(clone, 'exam/etat')), true);
+  await installation.mettreAJour(testeur);
+  await assert.rejects(installation.mettreAJour(testeur, AbortSignal.abort()), (erreur) => !(erreur instanceof CloneAbime));
+  assert.deepEqual(readdirSync(join(racine, 'ext')), ['testeur_des_fous']);
 
   // Un testeur installé par l'étudiant passe avant, et n'est jamais modifié.
   ecrire(racine, { 'bin/tdf': `#!/usr/bin/env bash\n# racine=${origine}\n` });

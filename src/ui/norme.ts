@@ -4,7 +4,7 @@ import { fichiersDeCode } from '../noyau/code.ts';
 import { aSouligner, type ErreurDeNorme } from '../noyau/norme.ts';
 import type { Projet } from '../noyau/projet.ts';
 import { estActif } from '../reglages.ts';
-import type { Norminette } from '../tdf/norminette.ts';
+import { message, type Services } from '../services.ts';
 import { adresse } from './chemins.ts';
 import { extensionQuiFaitDeja } from './voisines.ts';
 
@@ -28,8 +28,7 @@ function probleme(erreur: ErreurDeNorme, lignes: string[]): vscode.Diagnostic {
 /** Souligne les erreurs de norme : tout le projet à l'ouverture, puis chaque fichier enregistré. */
 export class Norme implements vscode.Disposable {
   private readonly collection = vscode.languages.createDiagnosticCollection('norme');
-  private readonly norminette: Norminette;
-  private readonly journal: vscode.LogOutputChannel;
+  private readonly services: Services;
   private readonly changement = new vscode.EventEmitter<void>();
   private projet: Projet | undefined;
   /** Les vérifications se suivent : la plus récente a toujours le dernier mot. */
@@ -39,9 +38,8 @@ export class Norme implements vscode.Disposable {
   /** Nombre d'erreurs et première ligne, par fichier en faute. */
   readonly erreurs = new Map<string, { nombre: number; ligne: number }>();
 
-  constructor(norminette: Norminette, journal: vscode.LogOutputChannel) {
-    this.norminette = norminette;
-    this.journal = journal;
+  constructor(services: Services) {
+    this.services = services;
   }
 
   get active(): boolean {
@@ -89,7 +87,7 @@ export class Norme implements vscode.Disposable {
   private async lancer(fichiers: string[]): Promise<void> {
     const projet = this.projet;
     try {
-      const rapport = await this.norminette.verifier(fichiers);
+      const rapport = await this.services.norminette.verifier(fichiers);
       if (projet !== this.projet) {
         return;
       }
@@ -106,7 +104,7 @@ export class Norme implements vscode.Disposable {
       }
       this.changement.fire();
     } catch (erreur) {
-      this.journal.warn(`Norminette : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+      this.services.journal.warn(`Norminette : ${message(erreur)}`);
     }
   }
 }

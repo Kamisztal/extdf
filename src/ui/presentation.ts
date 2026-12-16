@@ -110,10 +110,16 @@ function texteEnCours({ projet }: Etat, { faits, fonctions }: NonNullable<Etat['
 /** Le bas de l'infobulle : ce qui n'a pas besoin d'un bouton à lui dans la barre d'état. */
 function raccourcis({ watch }: Etat): string {
   return [
-    '[$(terminal) Ouvrir tdf](command:tdf.ouvrirTesteur)',
     ...(watch === undefined ? [] : [`[${watch ? '$(eye) Watch actif' : '$(eye-closed) Watch coupé'}](command:tdf.basculerWatch)`]),
     '[$(settings-gear) Réglages](command:tdf.reglages)',
   ].join(' \u00a0·\u00a0 ');
+}
+
+/** Rouge seulement si quelque chose qui marchait est cassé : un projet qui débute n'est pas en faute. */
+function aRegresse(score: Score): boolean {
+  return score.bilan.module === 'libft'
+    ? echecs(score.bilan).some((test) => !test.fauteDuTesteur && !enChantier(score, test))
+    : (score.evolution?.casses.length ?? 0) > 0;
 }
 
 export function presenter(etat: Etat): Presentation {
@@ -145,9 +151,7 @@ export function presenter(etat: Etat): Presentation {
   const { bilan } = etat.score;
   const score = bilan.incomplet ? 'tests impossibles' : `${bilan.ok}/${bilan.total}`;
   let couleur: Couleur = bilan.ok === bilan.total && !bilan.incomplet ? 'reussi' : 'echec';
-  // Rouge seulement si quelque chose qui marchait est cassé : une Libft qui débute n'est pas en faute.
-  const casse = echecs(bilan).some((test) => !test.fauteDuTesteur && !enChantier(etat.score!, test));
-  if (etat.perime || (bilan.module === 'libft' && couleur === 'echec' && !casse && !bilan.incomplet)) {
+  if (etat.perime || (couleur === 'echec' && !bilan.incomplet && !aRegresse(etat.score))) {
     couleur = 'aucune';
   }
   return {

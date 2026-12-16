@@ -1,10 +1,11 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import * as vscode from 'vscode';
 import { Installateur } from './installateur.ts';
 import { echecs, regressions, type Bilan } from './noyau/bilan.ts';
 import { avecCellesQuiSEnServent, estDuCode, fichiersDeCode } from './noyau/code.ts';
 import { fuitesVerifiees } from './noyau/fuites.ts';
+import { enLignes } from './noyau/lignes.ts';
 import { FONCTIONS_LIBFT } from './noyau/libft.ts';
 import { preparer } from './noyau/pret.ts';
 import { estDans, NOMS, premierProjet, projetDans, projetDuFichier, type Projet } from './noyau/projet.ts';
@@ -12,12 +13,14 @@ import { changer, estActif } from './reglages.ts';
 import { message, signaler, type Services } from './services.ts';
 import { Exercices } from './tdf/exercices.ts';
 import { version, type Testeur } from './tdf/installation.ts';
-import { lancerTests, TestsArretes } from './tdf/lanceur.ts';
+import { estProduit } from './tdf/git.ts';
+import { lancerTests, TestsArretes, toutArreter } from './tdf/lanceur.ts';
 import { surveiller } from './tdf/surveillance.ts';
 import { BarreEtat } from './ui/barreEtat.ts';
 import { Boutons } from './ui/boutons.ts';
 import { adresse, cheminReel } from './ui/chemins.ts';
 import { Atelier } from './ui/exam/atelier.ts';
+import { rendreLesAides } from './ui/exam/conditions.ts';
 import { Header42 } from './ui/header.ts';
 import { PanneauMemoire } from './ui/memoire.ts';
 import { Norme } from './ui/norme.ts';
@@ -51,6 +54,8 @@ const PAUSE_WATCH = 300;
 const PAUSE_WATCH_AUTOMATIQUE = 3000;
 /** Temps laissé à l'étudiant entre deux frappes avant de relire son code. */
 const PAUSE_RELECTURE = 300;
+/** Temps laissé à un « git checkout » ou à un « make » pour finir de toucher aux fichiers. */
+const PAUSE_DISQUE = 500;
 /** Dossiers où l'étudiant a coupé tdf. Notés ici et pas dans le projet : un .vscode/ n'a rien à faire dans un rendu. */
 const CLE_PROJETS_COUPES = 'projetsCoupes';
 /** Dernière Libft ouverte : les entraînements Libft de tdf s'en servent. */
@@ -92,6 +97,10 @@ export class Controleur implements vscode.Disposable {
   private attenteWatch: NodeJS.Timeout | undefined;
   private pauseWatch = PAUSE_WATCH;
   private attenteRelecture: NodeJS.Timeout | undefined;
+  /** Fichiers du projet changés par le terminal, git ou vim. */
+  private observateur: vscode.FileSystemWatcher | undefined;
+  private attenteDisque: NodeJS.Timeout | undefined;
+  private readonly changesSurDisque = new Set<string>();
 
   constructor(services: Services) {
     this.services = services;
@@ -100,8 +109,8 @@ export class Controleur implements vscode.Disposable {
       () => this.course !== undefined || this.terminal.ouvert || this.atelier.examenOuvert,
       () => this.reconnu?.chemin,
     );
-    this.norme = new Norme(services.norminette, services.journal);
-    this.rendu = new Rendu(services.journal);
+    this.norme = new Norme(services);
+    this.rendu = new Rendu(services);
     this.reglages = new PageDeReglages(services.contexte, () => this.constats(), () => this.basculerProjet());
     this.atelier = new Atelier(services);
     this.visualiseur = new Visualiseur(services, (projet) => this.enregistrerLeCode(projet));
@@ -113,7 +122,7 @@ export class Controleur implements vscode.Disposable {
   }
 
   demarrer(): void {
-    const { maison, journal } = this.services;
+    const { maison, memoire } = this.services;
     this.abonnements.push(
       surveiller(maison.fichiersASurveiller, () => this.rafraichir()),
       this.installateur.surChangement(() => {
@@ -121,7 +130,7 @@ export class Controleur implements vscode.Disposable {
         void this.norme.ouvrir(this.projet, true);
         this.reglages.actualiser();
       }),
-      vscode.window.onDidChangeActiveTextEditor(() => this.changerDeProjet()),
+      vscode.window.onDidChangeActiveTextEditor(() => this.changerDeProjet({ siAutre: true })),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.changerDeProjet()),
       vscode.workspace.onWillSaveTextDocument(({ reason }) => {
         this.pauseWatch = reason === vscode.TextDocumentSaveReason.AfterDelay ? PAUSE_WATCH_AUTOMATIQUE : PAUSE_WATCH;
@@ -156,17 +165,18 @@ export class Controleur implements vscode.Disposable {
       }),
     );
     this.changerDeProjet();
-    if (!this.projet) {
-      journal.info('Aucun projet de tdf ici : l\'extension reste en sommeil.');
-    }
+    void rendreLesAides(memoire);
   }
 
   dispose(): void {
     this.course?.arret.abort();
     clearTimeout(this.attenteWatch);
     clearTimeout(this.attenteRelecture);
+    clearTimeout(this.attenteDisque);
+    this.observateur?.dispose();
     this.onglet?.dispose();
     vscode.Disposable.from(...this.abonnements).dispose();
+    toutArreter();
   }
 
   // ── Commandes ────────────────────────────────────────────────
@@ -195,6 +205,9 @@ export class Controleur implements vscode.Disposable {
       await this.installer();
       return;
     }
+    if (!this.installateur.outilsPresents()) {
+      return;
+    }
 
     await this.courir(testeur, projet, async () => {
       await this.enregistrerLeCode(projet);
@@ -213,7 +226,7 @@ export class Controleur implements vscode.Disposable {
     const fin = new Promise<void>((resoudre) => { finir = resoudre; });
     const course: Course = { projet, fonctions: undefined, faits: 0, arret: new AbortController(), auto, fin };
     this.course = course;
-    arret?.onCancellationRequested(() => course.arret.abort());
+    const ecoute = arret?.onCancellationRequested(() => course.arret.abort());
     let bilan: Bilan | undefined;
     let casses: string[] = [];
     try {
@@ -233,6 +246,7 @@ export class Controleur implements vscode.Disposable {
         signaler(this.services.journal, 'Les tests n\'ont pas pu aller au bout', erreur);
       }
     } finally {
+      ecoute?.dispose();
       this.course = undefined;
       this.rafraichir();
       // Un autre projet a pu être ouvert entre-temps : l'onglet ne montre plus ces tests.
@@ -333,6 +347,9 @@ export class Controleur implements vscode.Disposable {
     if (!this.installateur.testeur() && !(await this.installateur.installer())) {
       return undefined;
     }
+    if (!this.installateur.outilsPresents()) {
+      return undefined;
+    }
     await this.installateur.pret();
     return this.installateur.testeur();
   }
@@ -404,6 +421,7 @@ export class Controleur implements vscode.Disposable {
     journal.info(`Tests de ${fonctions?.join(', ') ?? NOMS[projet.module]} dans ${projet.chemin}`);
     // L'heure de départ : du code modifié pendant les tests n'a pas été testé.
     const date = new Date();
+    const lignes = enLignes((ligne) => journal.appendLine(ligne));
     const contenu = await lancerTests({
       testeur,
       projet,
@@ -412,9 +430,9 @@ export class Controleur implements vscode.Disposable {
       dossierNorminette: commandeNorminette && dirname(commandeNorminette),
       traceur: this.services.traceur,
       signal: course.arret.signal,
-      surSortie: (texte) => journal.append(texte),
+      surSortie: (texte) => lignes.ajouter(texte),
       surAvance: (bilan) => this.avancer(course, bilan),
-    });
+    }).finally(() => lignes.vider());
     if (fonctions) {
       depot.completer(projet, { contenu, date });
     } else {
@@ -517,7 +535,6 @@ export class Controleur implements vscode.Disposable {
     } else if (await this.installateur.proposer()) {
       await this.proposerLesTests();
     }
-    await this.proposerNorminette();
   }
 
   private async proposerLesTests(): Promise<void> {
@@ -527,6 +544,7 @@ export class Controleur implements vscode.Disposable {
     }
   }
 
+  /** Au premier enregistrement, et pas au démarrage : VS Code cache les questions posées pendant qu'il s'ouvre. */
   private async proposerNorminette(): Promise<void> {
     if (this.projet && this.norme.active) {
       await this.installateur.proposerNorminette();
@@ -565,7 +583,7 @@ export class Controleur implements vscode.Disposable {
     }
     // Rien dans l'éditeur : on garde le projet affiché tant qu'il est ouvert.
     const actuel = this.reconnu && projetDans(this.reconnu.chemin);
-    if (actuel && dossiers.some((dossier) => estDans(actuel.chemin, realpathSync(dossier.uri.fsPath)))) {
+    if (actuel && dossiers.map(({ uri }) => cheminReel(uri)).some((dossier) => dossier && estDans(actuel.chemin, dossier))) {
       return actuel;
     }
     for (const { uri } of dossiers) {
@@ -589,8 +607,10 @@ export class Controleur implements vscode.Disposable {
     return chemin !== undefined && this.projet !== undefined && estDans(chemin, this.projet.chemin);
   }
 
-  private changerDeProjet(): void {
+  /** `siAutre` : ne rien refaire si le projet est toujours le même. */
+  private changerDeProjet({ siAutre = false } = {}): void {
     const avant = this.projet?.chemin;
+    const reconnuAvant = this.reconnu?.chemin;
     try {
       this.reconnu = this.chercherProjet();
       this.projet = this.reconnu && !this.estCoupe(this.reconnu) ? this.reconnu : undefined;
@@ -599,10 +619,14 @@ export class Controleur implements vscode.Disposable {
       this.reconnu = undefined;
       this.projet = undefined;
     }
+    if (siAutre && this.prepare && this.projet?.chemin === avant && this.reconnu?.chemin === reconnuAvant) {
+      return;
+    }
     this.rafraichir();
     void this.norme.ouvrir(this.projet);
     if (this.projet?.chemin !== avant) {
       this.aRetester.clear();
+      this.observer();
       void this.rendu.relire(this.projet);
       this.reglages.actualiser();
       if (this.projet?.module === 'libft') {
@@ -613,6 +637,39 @@ export class Controleur implements vscode.Disposable {
       this.prepare = true;
       void this.preparer();
     }
+  }
+
+  /** Suit les fichiers du projet changés en dehors de l'éditeur. */
+  private observer(): void {
+    this.observateur?.dispose();
+    this.observateur = undefined;
+    this.changesSurDisque.clear();
+    const projet = this.projet;
+    if (!projet) {
+      return;
+    }
+    const observateur = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(projet.chemin), '**'));
+    const surChangement = (uri: vscode.Uri) => {
+      // .git a sa propre surveillance, et la compilation fabrique des dizaines de .o.
+      if (uri.path.includes('/.git/') || estProduit(uri.path)) {
+        return;
+      }
+      this.changesSurDisque.add(uri.fsPath);
+      clearTimeout(this.attenteDisque);
+      this.attenteDisque = setTimeout(() => this.relireLeDisque(), PAUSE_DISQUE);
+    };
+    observateur.onDidChange(surChangement);
+    observateur.onDidCreate(surChangement);
+    observateur.onDidDelete(surChangement);
+    this.observateur = observateur;
+  }
+
+  private relireLeDisque(): void {
+    const changes = [...this.changesSurDisque];
+    this.changesSurDisque.clear();
+    this.norme.oublier(changes.filter((chemin) => !existsSync(chemin)).map(adresse));
+    this.surFichiersDeplaces();
+    void this.norme.verifier((this.vue?.fichiers ?? []).map(({ chemin }) => chemin).filter((chemin) => changes.includes(chemin)));
   }
 
   private surFichiersDeplaces(): void {
@@ -653,7 +710,7 @@ export class Controleur implements vscode.Disposable {
 
   private async enregistrerLeCode(projet: Projet): Promise<void> {
     const modifies = vscode.workspace.textDocuments.filter(
-      (document) => document.isDirty && document.uri.scheme === 'file' && estDans(realpathSync(document.uri.fsPath), projet.chemin),
+      (document) => document.isDirty && estDans(cheminReel(document.uri) ?? '', projet.chemin),
     );
     await Promise.all(modifies.map((document) => document.save()));
   }

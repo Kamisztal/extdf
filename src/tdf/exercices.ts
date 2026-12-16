@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   codeDeLangue, fichiersDemandes, lireCorrection, lireEtat, lireListe, type Correction, type Exercice, type Session, type Source,
 } from '../noyau/exam.ts';
 import type { Testeur } from './installation.ts';
 import { environnement, executer } from './lanceur.ts';
+import { dossierTemporaire } from './temporaire.ts';
 
 /** Une correction dure quelques secondes. Au-delà, quelque chose est bloqué. */
 const DELAI = 120_000;
@@ -110,7 +110,7 @@ export class Exercices {
   }
 
   private async lancer(...args: string[]): Promise<{ sortie: string; code: number }> {
-    const temporaire = mkdtempSync(join(tmpdir(), 'tdf-vscode-'));
+    const temporaire = dossierTemporaire();
     let sortie = '';
     try {
       const code = await executer([join(this.testeur.racine, 'modules', 'exam', 'run.sh'), ...args], {

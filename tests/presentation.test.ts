@@ -27,6 +27,14 @@ test('tout réussi : vert, ou sans couleur si le code a changé', () => {
   assert.match(perime.infobulle, /ton code a changé depuis/);
 });
 
+test('push_swap : rouge seulement si un test qui passait ne passe plus', () => {
+  const score = { bilan: lireBilan('push_swap', fixture('push_swap.res')), date: new Date(0), retestees: new Map<string, Date>(), reussies: new Set<string>() };
+  const etat: Etat = { ...BASE, projet: { module: 'push_swap', chemin: '/p' }, score };
+  assert.ok(score.bilan.ok < score.bilan.total);
+  assert.equal(presenter(etat).couleur, 'aucune');
+  assert.equal(presenter({ ...etat, score: { ...score, evolution: { casses: ['x'], repares: [] } } }).couleur, 'echec');
+});
+
 test('les autres états proposent la bonne action', () => {
   assert.equal(presenter(BASE).texte, '🃏 Libft · à tester');
   assert.equal(presenter({ ...BASE, testeurInstalle: false }).commande, 'tdf.installer');

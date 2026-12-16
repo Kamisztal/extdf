@@ -37,14 +37,28 @@ function pasDeclarees(sources: Source[]): Remarque[] {
     );
 }
 
-/** Relit les fichiers à rendre : fonctions interdites et prototypes différents du sujet. */
-export function relire(module: Module, sources: Source[]): Remarque[] {
+/** Les remarques d'un fichier ne dépendent que de lui : un fichier relu tel quel n'est pas réanalysé. */
+const connues = new WeakMap<Source, { module: Module; remarques: Remarque[] }>();
+
+function relireUn(module: Module, source: Source): Remarque[] {
+  const connue = connues.get(source);
+  if (connue?.module === module) {
+    return connue.remarques;
+  }
+  const { chemin, contenu } = source;
   const autorisees = AUTORISEES[module].join(', ');
-  const remarques = sources.flatMap(({ chemin, contenu }): Remarque[] => [
+  const remarques = [
     ...appelsInterdits(module, contenu).map((appel): Remarque => ({
       chemin, genre: 'interdite', ...appel, message: `${appel.nom} est interdit dans ${NOMS[module]}. Autorisé : ${autorisees}.`,
     })),
     ...prototypesFaux(contenu, PROTOTYPES[module]).map((faux): Remarque => ({ chemin, genre: 'prototype', ...faux })),
-  ]);
+  ];
+  connues.set(source, { module, remarques });
+  return remarques;
+}
+
+/** Relit les fichiers à rendre : fonctions interdites et prototypes différents du sujet. */
+export function relire(module: Module, sources: Source[]): Remarque[] {
+  const remarques = sources.flatMap((source) => relireUn(module, source));
   return module === 'libft' ? [...remarques, ...pasDeclarees(sources)] : remarques;
 }

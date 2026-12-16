@@ -6,6 +6,7 @@ import { message, type Services } from '../../services.ts';
 import type { Exercices } from '../../tdf/exercices.ts';
 import type { Testeur } from '../../tdf/installation.ts';
 import { surveiller } from '../../tdf/surveillance.ts';
+import { couperLesAides, rendreLesAides } from './conditions.ts';
 import { enregistrerDans, fermerLesOnglets, ouvrirLesFichiers } from './fichiers.ts';
 import type { EtatDeLExercice } from './page.ts';
 
@@ -112,6 +113,8 @@ export class Examen implements vscode.Disposable {
     }
     const session = exercices.session();
     this.session = session;
+    const sansAide = session?.mode === 'examen' && this.services.maison.conditionsReelles;
+    await (sansAide ? couperLesAides : rendreLesAides)(this.services.memoire);
     if (session) {
       await this.placer({ enBas: true });
     }
@@ -129,7 +132,7 @@ export class Examen implements vscode.Disposable {
     try {
       const fichiers = exercices.fichiersARendre(session.exercice);
       await fermerLesOnglets(exercices.dossierRendu, fichiers);
-      await ouvrirLesFichiers(fichiers, { sansAide: session.mode === 'examen' && this.services.maison.conditionsReelles });
+      await ouvrirLesFichiers(fichiers, { sansAide });
     } catch (erreur) {
       this.services.journal.warn(`Fichiers de l'examen : ${message(erreur)}`);
     }
@@ -199,6 +202,7 @@ export class Examen implements vscode.Disposable {
     this.chrono.hide();
     this.terminal = undefined;
     this.surveillance = undefined;
+    void rendreLesAides(this.services.memoire);
     if (this.session) {
       this.session = undefined;
       this.montrer(undefined);

@@ -2,9 +2,9 @@
 // Retire ce que l'extension a installé, sans jamais toucher au code écrit par l'étudiant.
 const { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { homedir } = require('node:os');
-const { join } = require('node:path');
+const { dirname, join } = require('node:path');
 
-/** Dans le testeur : les exercices d'examen et de la banque écrits par l'étudiant. */
+/** Dans le testeur : les exercices d'examen et de la banque écrits par l'étudiant. La même liste est dans src/tdf/installation.ts. */
 const TRAVAIL = ['exam', 'banque_travail'];
 
 function lire(fichier) {
@@ -19,17 +19,36 @@ function supprimer(...chemin) {
   rmSync(join(...chemin), { recursive: true, force: true });
 }
 
-/** Remet le thème et les icônes d'avant, notés par src/ui/apparence.ts. Rien d'autre ne change dans ce fichier. */
+function echapper(texte) {
+  return String(texte).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Retire une ligne du JSON avec une seule virgule : celle d'après, ou celle d'avant si c'était la dernière ligne. */
+function retirer(texte, entree) {
+  const suivie = new RegExp(`\\s*${entree}\\s*,`);
+  return suivie.test(texte) ? texte.replace(suivie, '') : texte.replace(new RegExp(`(?:,\\s*|\\s*)${entree}`), '');
+}
+
+/** Le settings.json noté, et ceux des profils de VS Code rangés à côté. */
+function fichiersDeReglages(fichier) {
+  const profils = join(dirname(fichier), 'profiles');
+  const noms = existsSync(profils) ? readdirSync(profils) : [];
+  return [fichier, ...noms.map((nom) => join(profils, nom, 'settings.json'))];
+}
+
+/** Remet le thème et les icônes d'avant, notés par src/ui/apparence.ts. Rien d'autre ne change dans ces fichiers. */
 function rendreLApparence(maison) {
   const note = JSON.parse(lire(join(maison, 'apparence.json')) ?? '{}');
   for (const [reglage, { fichier, valeur, avant }] of Object.entries(note)) {
-    const texte = lire(fichier);
-    const cherche = new RegExp(`("workbench\\.${reglage}"\\s*:\\s*)"${valeur}"`);
-    if (texte && cherche.test(texte)) {
-      const neuf = typeof avant === 'string'
-        ? texte.replace(cherche, (_, debut) => debut + JSON.stringify(avant))
-        : texte.replace(new RegExp(`\\s*${cherche.source}\\s*,?`), '');
-      writeFileSync(fichier, neuf);
+    const cle = `"workbench\\.${echapper(reglage)}"\\s*:\\s*`;
+    const entree = `${cle}"${echapper(valeur)}"`;
+    for (const reglages of fichiersDeReglages(fichier)) {
+      const texte = lire(reglages);
+      if (texte && new RegExp(entree).test(texte)) {
+        writeFileSync(reglages, typeof avant === 'string'
+          ? texte.replace(new RegExp(`(${cle})"${echapper(valeur)}"`), (_, debut) => debut + JSON.stringify(avant))
+          : retirer(texte, entree));
+      }
     }
   }
 }
@@ -69,7 +88,7 @@ function desinstaller(utilisateur) {
   }
 }
 
-module.exports = { desinstaller };
+module.exports = { desinstaller, TRAVAIL };
 
 if (require.main === module) {
   desinstaller(homedir());

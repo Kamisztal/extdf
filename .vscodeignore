@@ -8,3 +8,5 @@
 !ressources/**
 !themes/**
 **/*.d.ts
+docs/**
+marketing/**
