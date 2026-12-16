@@ -1,5 +1,27 @@
 # Historique
 
+## 1.0.0
+
+Nouveau :
+
+- Examen blanc : le vrai examshell de tdf, avec le sujet à côté du code, le chrono dans la barre d'état et des conditions réelles sans suggestions.
+- Banque d'exercices de tdf : choisir, écrire, corriger, sans quitter VS Code.
+- push_swap pas à pas : les deux piles animées, coup par coup, avec le nombre de coups.
+- « tdf dans ce projet » : couper l'extension pour un seul projet.
+
+Plus discret :
+
+- Rien ne s'active en dehors d'un projet testé par tdf, même quand un autre projet contient ta `libft/`.
+- Une seule case dans la barre d'état. Le menu de tdf, le mode watch et les réglages sont dans sa bulle.
+- Pas de doublon si une autre extension souligne déjà la norme ou gère déjà le header.
+
+Corrigé :
+
+- Header 42 : le login du binôme n'est plus pris pour le tien, et la sauvegarde automatique ne change plus la date sans arrêt.
+- Un testeur déjà cloné à côté du projet est utilisé, et une version trop ancienne est signalée.
+- Sous Windows sans WSL, l'extension explique quoi faire.
+- Désinstaller retire tdf et la norminette de l'extension, et rend le thème d'avant.
+
 ## 0.3.3
 
 - Page de réglages dans le style de tdf : chaque fonctionnalité se coupe, avec une explication. Bouton engrenage du panneau du fou, ou « tdf: Ouvrir les réglages ».

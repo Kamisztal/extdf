@@ -1,11 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Bilan, Test } from '../noyau/bilan.ts';
 import { chercherDefinitions, type Definition, type FichierDeCode } from '../noyau/code.ts';
 import { trouverPosition, type Position } from '../noyau/details.ts';
 import { responsable } from '../noyau/fuites.ts';
+import { lireHeader, type Header } from '../noyau/header42.ts';
 import { FONCTIONS_LIBFT } from '../noyau/libft.ts';
 import type { Projet } from '../noyau/projet.ts';
 import { dateDuTest, enChantier, modifiesDepuis, type Score } from '../tdf/depot.ts';
+
+function lire(chemin: string): string {
+  try {
+    return readFileSync(chemin, 'utf8');
+  } catch {
+    // Supprimé depuis la photo.
+    return '';
+  }
+}
 
 /**
  * Photo du projet ouvert, partagée par l'onglet Tests, les boutons et les soulignements.
@@ -20,6 +31,8 @@ export class Vue {
   /** Fichiers changés après leur test. */
   readonly modifies: ReadonlySet<string>;
 
+  private entetes: Header[] | undefined;
+
   constructor(projet: Projet, score: Score | undefined, fichiers: FichierDeCode[]) {
     this.projet = projet;
     this.score = score;
@@ -30,6 +43,12 @@ export class Vue {
 
   get bilan(): Bilan | undefined {
     return this.score?.bilan;
+  }
+
+  /** Les headers 42 déjà écrits dans le projet, lus seulement si on en a besoin. */
+  get headers(): readonly Header[] {
+    this.entetes ??= this.fichiers.flatMap(({ chemin }) => lireHeader(lire(chemin)) ?? []);
+    return this.entetes;
   }
 
   get perime(): boolean {

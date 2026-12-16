@@ -6,7 +6,8 @@ import type { Norminette } from './tdf/norminette.ts';
 import type { Traceur } from './tdf/traceur.ts';
 
 export interface Services {
-  /** Dossier de l'extension, pour ses images et sa page de réglages. */
+  contexte: vscode.ExtensionContext;
+  /** Dossier de l'extension, pour ses images et ses pages. */
   extension: vscode.Uri;
   journal: vscode.LogOutputChannel;
   memoire: vscode.Memento;

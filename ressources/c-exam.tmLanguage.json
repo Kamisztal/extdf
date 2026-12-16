@@ -1,0 +1,8 @@
+{
+  "scopeName": "source.c.tdf-exam",
+  "patterns": [
+    {
+      "include": "source.c"
+    }
+  ]
+}

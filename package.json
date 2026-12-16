@@ -1,8 +1,8 @@
 {
   "name": "tdf-vscode",
   "displayName": "Le testeur des fous",
-  "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap fonction par fonction, avec les erreurs et la norme soulignées dans ton code.",
-  "version": "0.3.3",
+  "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap, vois l'erreur et la norme dans ton code, et prépare l'exam.",
+  "version": "1.0.0",
   "publisher": "tdf-vscode",
   "private": true,
   "license": "MIT",
@@ -23,7 +23,9 @@
     "libft",
     "ft_printf",
     "get_next_line",
-    "push_swap"
+    "push_swap",
+    "norminette",
+    "exam"
   ],
   "extensionKind": [
     "workspace"
@@ -51,20 +53,33 @@
       {
         "command": "tdf.relancerEchecs",
         "title": "Relancer seulement les échecs",
-        "category": "tdf",
-        "icon": "$(debug-rerun)"
+        "category": "tdf"
       },
       {
         "command": "tdf.arreterTests",
         "title": "Arrêter les tests",
-        "category": "tdf",
-        "icon": "$(debug-stop)"
+        "category": "tdf"
       },
       {
         "command": "tdf.ouvrirTesteur",
         "title": "Ouvrir le testeur des fous",
         "category": "tdf",
         "icon": "$(terminal)"
+      },
+      {
+        "command": "tdf.exam",
+        "title": "Passer un examen blanc",
+        "category": "tdf"
+      },
+      {
+        "command": "tdf.entrainement",
+        "title": "S'entraîner sur un exercice",
+        "category": "tdf"
+      },
+      {
+        "command": "tdf.piles",
+        "title": "Voir push_swap pas à pas",
+        "category": "tdf"
       },
       {
         "command": "tdf.installer",
@@ -84,8 +99,7 @@
       {
         "command": "tdf.basculerWatch",
         "title": "Activer ou désactiver le mode watch",
-        "category": "tdf",
-        "icon": "$(eye)"
+        "category": "tdf"
       },
       {
         "command": "tdf.header42",
@@ -109,27 +123,71 @@
         "icon": "$(settings-gear)"
       },
       {
+        "command": "tdf.basculerProjet",
+        "title": "Activer ou couper tdf dans ce projet",
+        "category": "tdf"
+      },
+      {
         "command": "tdf.voirJournal",
         "title": "Voir le journal",
         "category": "tdf"
       }
     ],
     "menus": {
-      "view/title": [
-        {
-          "command": "tdf.relancerEchecs",
-          "when": "view == workbench.view.testing",
-          "group": "navigation@9"
-        },
+      "commandPalette": [
         {
           "command": "tdf.lancerTests",
-          "when": "view == tdf.pret || view == tdf.memoire",
+          "when": "tdf.projet"
+        },
+        {
+          "command": "tdf.relancerEchecs",
+          "when": "tdf.projet && tdf.teste"
+        },
+        {
+          "command": "tdf.arreterTests",
+          "when": "tdf.enCours"
+        },
+        {
+          "command": "tdf.basculerWatch",
+          "when": "tdf.projet == 'libft'"
+        },
+        {
+          "command": "tdf.piles",
+          "when": "tdf.projet == 'push_swap'"
+        },
+        {
+          "command": "tdf.installer",
+          "when": "!tdf.installe"
+        },
+        {
+          "command": "tdf.mettreAJour",
+          "when": "tdf.installe"
+        },
+        {
+          "command": "tdf.basculerProjet",
+          "when": "tdf.reconnu"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "tdf.lancerTests",
+          "when": "view == tdf.pret && !tdf.enCours",
           "group": "navigation@1"
+        },
+        {
+          "command": "tdf.ouvrirTesteur",
+          "when": "view == tdf.pret",
+          "group": "navigation@2"
         },
         {
           "command": "tdf.reglages",
           "when": "view == tdf.pret",
-          "group": "navigation@2"
+          "group": "2_reglages@1"
+        },
+        {
+          "command": "tdf.basculerProjet",
+          "when": "view == tdf.pret",
+          "group": "2_reglages@2"
         }
       ]
     },
@@ -256,7 +314,7 @@
       {
         "command": "tdf.header42",
         "key": "ctrl+alt+h",
-        "when": "editorTextFocus && editorLangId =~ /^(c|cpp|makefile)$/"
+        "when": "tdf.projet && editorTextFocus && editorLangId =~ /^(c|cpp|makefile)$/"
       }
     ],
     "viewsContainers": {
@@ -272,23 +330,30 @@
       "tdf": [
         {
           "id": "tdf.pret",
-          "name": "Prêt à rendre ?"
+          "name": "Prêt à rendre ?",
+          "when": "tdf.projet"
         },
         {
           "id": "tdf.memoire",
-          "name": "Mémoire"
+          "name": "Mémoire",
+          "when": "tdf.projet"
+        },
+        {
+          "id": "tdf.exam",
+          "name": "Exam",
+          "when": "tdf.projet"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "tdf.pret",
-        "contents": "Ouvre une Libft, un ft_printf, un get_next_line ou un push_swap."
-      },
-      {
         "view": "tdf.memoire",
         "when": "!tdf.teste",
         "contents": "Lance les tests pour chercher les fuites.\n[Lancer les tests](command:tdf.lancerTests)"
+      },
+      {
+        "view": "tdf.exam",
+        "contents": "L'examshell et les exercices de tdf, avec le sujet à côté de ton code.\n[Passer un examen blanc](command:tdf.exam)\n[S'entraîner sur un exercice](command:tdf.entrainement)"
       }
     ],
     "themes": [
@@ -305,7 +370,42 @@
         "label": "Pixels des fous (tdf)",
         "path": "./themes/icones.json"
       }
-    ]
+    ],
+    "languages": [
+      {
+        "id": "tdf-c-exam",
+        "aliases": [
+          "C (conditions d'examen)"
+        ],
+        "configuration": "./ressources/c-exam.configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tdf-c-exam",
+        "scopeName": "source.c.tdf-exam",
+        "path": "./ressources/c-exam.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[tdf-c-exam]": {
+        "editor.quickSuggestions": {
+          "other": "off",
+          "comments": "off",
+          "strings": "off"
+        },
+        "editor.suggestOnTriggerCharacters": false,
+        "editor.wordBasedSuggestions": "off",
+        "editor.inlineSuggest.enabled": false,
+        "editor.parameterHints.enabled": false,
+        "editor.snippetSuggestions": "none",
+        "editor.tabCompletion": "off",
+        "editor.hover.enabled": false,
+        "editor.insertSpaces": false,
+        "editor.tabSize": 4,
+        "editor.detectIndentation": false
+      }
+    }
   },
   "scripts": {
     "build": "node esbuild.mjs",
@@ -314,7 +414,9 @@
     "lint": "eslint .",
     "test": "node --test \"tests/*.test.ts\"",
     "verif": "npm run types && npm run lint && npm test && npm run build",
-    "vscode:prepublish": "npm run verif && node esbuild.mjs --production"
+    "vscode:prepublish": "npm run verif && node esbuild.mjs --production",
+    "vscode:uninstall": "node ./ressources/desinstaller.js",
+    "test:vscode": "node esbuild.mjs && node tests/vscode/lancer.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

@@ -1,39 +1,10 @@
-/* Les couleurs du thème « nuit » de tdf (moteur/save.c), quel que soit le thème de VS Code. */
-:root {
-  --fond: #0c0d18;
-  --sol: #1c2034;
-  --mur: #465aa0;
-  --texte: #e1e6f5;
-  --pale: #9aa1bd;
-  --bleu: #78c8ff;
-  --violet: #c878ff;
-  --vert: #5fe68c;
-  --rouge: #ff8787;
-  --jaune: #ffd23c;
-  --choisi: #27384f;
-}
-
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  padding: 0;
-  background: var(--fond);
-  color: var(--texte);
-  font: 13px/1.5 var(--vscode-editor-font-family, monospace);
-}
-
+/* Les couleurs et le ciel sont dans media/commun.css. */
 main {
   position: relative;
   max-width: 760px;
   margin: 0 auto;
   padding: 36px 24px 48px;
 }
-
-/* Ciel */
-#ciel { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-#ciel span { position: absolute; color: #6e748c; opacity: .35; animation: scintiller 7s infinite; }
-@keyframes scintiller { 50% { opacity: .1; } }
 
 /* En-tête */
 header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 24px; margin: 0 14px 12px 22px; }
@@ -91,14 +62,11 @@ h2 { margin: 30px 0 6px 22px; color: var(--jaune); font-size: 13px; font-weight:
 /* Outils */
 #infos { margin: 8px 0 14px 22px; color: var(--pale); white-space: pre-line; }
 nav { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 22px; }
-.action { padding: 4px 12px; border: 0; background: #3c5f82; color: #fff; font: inherit; cursor: pointer; }
-.action:hover, .action:focus-visible { background: var(--violet); color: var(--fond); outline: none; }
 footer { margin: 36px 0 0 22px; color: var(--pale); }
 
 @media (max-width: 520px) {
   header .fou { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #ciel span { animation: none; }
   .interrupteur::before { transition: none; }
 }

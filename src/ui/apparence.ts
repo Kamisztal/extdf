@@ -1,4 +1,7 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import * as vscode from 'vscode';
+import { DOSSIER_EXTENSION } from '../tdf/installation.ts';
 import { changer } from '../reglages.ts';
 
 /**
@@ -31,7 +34,30 @@ export function iconesActives(): boolean {
   return vaut('iconTheme', ICONES);
 }
 
-async function basculer(reglage: string, valeur: string, memoire: vscode.Memento): Promise<void> {
+/**
+ * Une copie de ce qu'il y avait avant, lue par ressources/desinstaller.js : après la désinstallation,
+ * l'extension ne tourne plus et VS Code n'a plus sa mémoire.
+ */
+function noter(reglage: string, valeur: string, avant: string | undefined, reglages: string): void {
+  const fichier = join(DOSSIER_EXTENSION, 'apparence.json');
+  let note: Record<string, unknown> = {};
+  try {
+    note = JSON.parse(readFileSync(fichier, 'utf8')) as Record<string, unknown>;
+  } catch {
+    // Première fois.
+  }
+  note[reglage] = { fichier: reglages, valeur, avant };
+  mkdirSync(DOSSIER_EXTENSION, { recursive: true });
+  writeFileSync(fichier, JSON.stringify(note, null, 2));
+}
+
+/** Le settings.json de l'étudiant : deux dossiers au-dessus du stockage de l'extension. */
+function fichierDesReglages(contexte: vscode.ExtensionContext): string {
+  return join(dirname(dirname(contexte.globalStorageUri.fsPath)), 'settings.json');
+}
+
+async function basculer(reglage: string, valeur: string, contexte: vscode.ExtensionContext): Promise<void> {
+  const memoire = contexte.globalState;
   const cle = `avant.${reglage}`;
   if (vaut(reglage, valeur)) {
     // Rien de noté : undefined efface le réglage, et VS Code reprend son thème de base.
@@ -40,14 +66,15 @@ async function basculer(reglage: string, valeur: string, memoire: vscode.Memento
   } else {
     const { globalValue, workspaceValue } = vscode.workspace.getConfiguration('workbench').inspect<string>(reglage) ?? {};
     await memoire.update(cle, workspaceValue ?? globalValue);
+    noter(reglage, valeur, globalValue, fichierDesReglages(contexte));
     await changer('workbench', reglage, valeur);
   }
 }
 
-export function basculerTheme(memoire: vscode.Memento): Promise<void> {
-  return basculer(reglageDuTheme(), THEME, memoire);
+export function basculerTheme(contexte: vscode.ExtensionContext): Promise<void> {
+  return basculer(reglageDuTheme(), THEME, contexte);
 }
 
-export function basculerIcones(memoire: vscode.Memento): Promise<void> {
-  return basculer('iconTheme', ICONES, memoire);
+export function basculerIcones(contexte: vscode.ExtensionContext): Promise<void> {
+  return basculer('iconTheme', ICONES, contexte);
 }

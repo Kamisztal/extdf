@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { estActif, texteDe } from './reglages.ts';
 import { message, signaler, type Services } from './services.ts';
-import { version, type Testeur } from './tdf/installation.ts';
+import { tropAncien, version, VERSION_MINIMALE, type Testeur } from './tdf/installation.ts';
 
 const JOUR = 24 * 60 * 60 * 1000;
 const CLE_MISE_A_JOUR = 'derniereMiseAJour';
@@ -13,17 +13,21 @@ export class Installateur implements vscode.Disposable {
   private readonly services: Services;
   /** Vrai quand tdf tourne : ce n'est pas le moment d'y toucher. */
   private readonly occupe: () => boolean;
+  /** Dossier du projet ouvert : un testeur est souvent cloné juste à côté. */
+  private readonly projet: () => string | undefined;
   private readonly changement = new vscode.EventEmitter<void>();
   private telechargement: AbortController | undefined;
   private miseAJour: Promise<void> | undefined;
   private norminetteEnCours = false;
+  private previent = false;
 
   /** Une installation commence ou se termine. */
   readonly surChangement = this.changement.event;
 
-  constructor(services: Services, occupe: () => boolean) {
+  constructor(services: Services, occupe: () => boolean, projet: () => string | undefined) {
     this.services = services;
     this.occupe = occupe;
+    this.projet = projet;
   }
 
   /** Vrai pendant le téléchargement de tdf. */
@@ -32,12 +36,16 @@ export class Installateur implements vscode.Disposable {
   }
 
   testeur(): Testeur | undefined {
-    return this.services.installation.trouver(this.reglage());
+    return this.services.installation.trouver(this.reglage(), this.projet());
   }
 
   /** À attendre avant de lancer tdf : il ne change jamais pendant qu'il tourne. */
   async pret(): Promise<void> {
     await this.miseAJour;
+    const testeur = this.testeur();
+    if (testeur && tropAncien(testeur)) {
+      await this.rajeunir(testeur);
+    }
   }
 
   dispose(): void {
@@ -76,6 +84,25 @@ export class Installateur implements vscode.Disposable {
     } finally {
       this.telechargement = undefined;
       this.changement.fire();
+    }
+  }
+
+  /** Un tdf trop ancien peut écrire ses résultats autrement. Celui de l'étudiant n'est jamais modifié : on le prévient. */
+  private async rajeunir(testeur: Testeur): Promise<void> {
+    const { journal } = this.services;
+    if (testeur.gere) {
+      try {
+        await this.tirer(testeur);
+        return;
+      } catch (erreur) {
+        journal.warn(`Mise à jour de tdf impossible : ${message(erreur)}`);
+      }
+    }
+    if (!this.previent) {
+      this.previent = true;
+      void vscode.window.showWarningMessage(
+        `Ton testeur des fous est en version ${version(testeur)} et l'extension attend la ${VERSION_MINIMALE} ou plus : des résultats peuvent manquer. Mets-le à jour avec « tdf maj ».`,
+      );
     }
   }
 

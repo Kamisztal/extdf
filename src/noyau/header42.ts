@@ -10,6 +10,7 @@ export interface Header extends Identite {
   cree: string;
   creePar: string;
   modifie: string;
+  modifiePar: string;
 }
 
 const LARGEUR = 80;
@@ -49,10 +50,10 @@ function ligne({ debut, fin }: Style, gauche: string, droite: string): string {
   return debut.padEnd(MARGE) + gauche.slice(0, place).padEnd(place) + droite + fin.padStart(MARGE);
 }
 
-export function ecrireHeader({ fichier, login, mail, cree, creePar, modifie }: Header): string {
+export function ecrireHeader({ fichier, login, mail, cree, creePar, modifie, modifiePar }: Header): string {
   const style = styleDe(fichier)!;
   const bord = `${style.debut} ${'*'.repeat(LARGEUR - 2 * style.debut.length - 2)} ${style.fin}`;
-  const gauche = ['', fichier, '', couper(`By: ${login} <${mail}>`), '', `Created: ${cree} by ${creePar}`, `Updated: ${modifie} by ${login}`];
+  const gauche = ['', fichier, '', couper(`By: ${login} <${mail}>`), '', `Created: ${cree} by ${creePar}`, `Updated: ${modifie} by ${modifiePar}`];
   const vide = ligne(style, '', '');
   return [bord, vide, ...LOGO.map((logo, i) => ligne(style, gauche[i]!, logo)), vide, bord].join('\n');
 }
@@ -92,6 +93,7 @@ export function lireHeader(texte: string): Header | undefined {
     cree: creation.date!,
     creePar: creation.login!,
     modifie: modification.date!,
+    modifiePar: modification.login!,
   };
 }
 
@@ -109,5 +111,36 @@ export function actualiserHeader(texte: string, fichier: string, login: string, 
 
 export function nouveauHeader(fichier: string, { login, mail }: Identite, date: Date): string {
   const maintenant = dateDeHeader(date);
-  return ecrireHeader({ fichier, login, mail, cree: maintenant, creePar: login, modifie: maintenant });
+  return ecrireHeader({ fichier, login, mail, cree: maintenant, creePar: login, modifie: maintenant, modifiePar: login });
+}
+
+/** L'inverse de `dateDeHeader`. Une date illisible compte comme très ancienne. */
+export function lireDate(texte: string): Date {
+  const [annee = 1970, mois = 1, jour = 1, heure = 0, minute = 0, seconde = 0] = texte.split(/\D+/).map(Number);
+  return new Date(annee, mois - 1, jour, heure, minute, seconde);
+}
+
+/** Qui écrit dans ce projet ? */
+export interface Auteur {
+  identite?: Identite;
+  /** Vrai s'il faut laisser les headers tranquilles : c'est le projet de quelqu'un d'autre. */
+  chezUnAutre: boolean;
+  /** Projet à plusieurs et rien ne dit qui tu es : les logins parmi lesquels choisir. */
+  doute: string[];
+}
+
+/**
+ * `moi` : le login réglé, ou celui de la session à l'école. Sans lui, un projet écrit par une seule
+ * personne donne la réponse. À plusieurs, on ne devine pas : ce serait signer avec le login du binôme.
+ */
+export function trouverAuteur(moi: Identite | undefined, headers: readonly Header[]): Auteur {
+  const logins = [...new Set(headers.map(({ login }) => login))];
+  if (moi) {
+    const present = headers.some(({ login, creePar, modifiePar }) => [login, creePar, modifiePar].includes(moi.login));
+    return { identite: moi, chezUnAutre: headers.length > 0 && !present, doute: [] };
+  }
+  const [seul] = headers;
+  return logins.length > 1 || !seul
+    ? { chezUnAutre: false, doute: logins }
+    : { identite: { login: seul.login, mail: seul.mail }, chezUnAutre: false, doute: [] };
 }

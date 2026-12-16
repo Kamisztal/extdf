@@ -1,20 +1,11 @@
+import { ecrireDocument, echapper, type Habits } from '../document.ts';
 import { ACTIONS, GROUPES, type Champ, type Groupe, type Option } from './options.ts';
 
 /** Adresses des fichiers de la page, telles que VS Code les autorise. */
-export interface Ressources {
-  /** Origine autorisée par VS Code pour les images, le style et le script. */
-  source: string;
-  style: string;
-  script: string;
+export interface Ressources extends Habits {
   titre: string;
   fou: string;
   icones: string[];
-}
-
-function echapper(texte: string): string {
-  // Espaces insécables : un « ? » ou un « » » ne part jamais seul à la ligne.
-  const colle = texte.replace(/ (?=[?!:;»])|(?<=«) /g, '\u00a0');
-  return colle.replace(/[&<>"]/g, (signe) => `&#${signe.charCodeAt(0)};`);
 }
 
 function apercu({ id }: Option, { icones }: Ressources): string {
@@ -50,29 +41,18 @@ function champ({ id, titre, forme, refus }: Champ): string {
 
 function groupe({ titre, options, champs = [] }: Groupe, ressources: Ressources): string {
   return `
-    <section>
+    <section${options.some(({ id }) => id === 'projet') ? ' id="ce-projet" hidden' : ''}>
       <h2>${echapper(titre)}</h2>${options.map((option) => ligne(option, ressources)).join('')}${champs.map(champ).join('')}
     </section>`;
 }
 
 /** La page, sans aucune valeur : le script demande l'état des réglages en s'ouvrant. */
 export function ecrirePage(ressources: Ressources): string {
-  const { source, style, script, titre, fou } = ressources;
+  const { titre, fou } = ressources;
   const actions = Object.entries(ACTIONS)
     .map(([commande, texte]) => `<button class="action" type="button" data-commande="${commande}">${echapper(texte)}</button>`)
     .join('\n      ');
-  return `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${source}; style-src ${source}; script-src ${source};">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Réglages de tdf</title>
-  <link rel="stylesheet" href="${style}">
-</head>
-<body>
-  <div id="ciel" aria-hidden="true"></div>
-  <main>
+  return ecrireDocument('Réglages de tdf', ressources, `
     <header>
       <img class="titre" src="${titre}" alt="Testeur des Fous">
       <img class="fou" src="${fou}" alt="">
@@ -82,9 +62,5 @@ export function ecrirePage(ressources: Ressources): string {
     <nav aria-label="Outils">
       ${actions}
     </nav>
-    <footer>▲ ▼ choisir&emsp;Entrée : activer ou couper</footer>
-  </main>
-  <script src="${script}"></script>
-</body>
-</html>`;
+    <footer>▲ ▼ choisir&emsp;Entrée : activer ou couper</footer>`);
 }

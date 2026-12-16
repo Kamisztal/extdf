@@ -1,26 +1,28 @@
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import * as vscode from 'vscode';
 import { Installateur } from './installateur.ts';
 import { echecs, regressions, type Bilan } from './noyau/bilan.ts';
 import { avecCellesQuiSEnServent, estDuCode, fichiersDeCode } from './noyau/code.ts';
 import { fuitesVerifiees } from './noyau/fuites.ts';
-import { lireHeader, type Identite } from './noyau/header42.ts';
 import { FONCTIONS_LIBFT } from './noyau/libft.ts';
 import { preparer } from './noyau/pret.ts';
-import { estDans, NOMS, projetDans, projetDuFichier, type Projet } from './noyau/projet.ts';
+import { estDans, NOMS, premierProjet, projetDans, projetDuFichier, type Projet } from './noyau/projet.ts';
 import { changer, estActif } from './reglages.ts';
 import { message, signaler, type Services } from './services.ts';
+import { Exercices } from './tdf/exercices.ts';
 import { version, type Testeur } from './tdf/installation.ts';
 import { lancerTests, TestsArretes } from './tdf/lanceur.ts';
 import { surveiller } from './tdf/surveillance.ts';
 import { BarreEtat } from './ui/barreEtat.ts';
 import { Boutons } from './ui/boutons.ts';
 import { adresse, cheminReel } from './ui/chemins.ts';
+import { Atelier } from './ui/exam/atelier.ts';
 import { Header42 } from './ui/header.ts';
 import { PanneauMemoire } from './ui/memoire.ts';
 import { Norme } from './ui/norme.ts';
 import { OngletTests, type Demande } from './ui/ongletTests.ts';
+import { Visualiseur } from './ui/piles/visualiseur.ts';
 import { PanneauPret } from './ui/pret.ts';
 import { Problemes } from './ui/problemes.ts';
 import { PageDeReglages, type Constats } from './ui/reglages/panneau.ts';
@@ -28,6 +30,7 @@ import { Relecture } from './ui/relecture.ts';
 import { Rendu } from './ui/rendu.ts';
 import { Survol } from './ui/survol.ts';
 import { TerminalTesteur } from './ui/terminal.ts';
+import { extensionQuiFaitDeja } from './ui/voisines.ts';
 import { Vue } from './ui/vue.ts';
 
 interface Course {
@@ -44,8 +47,14 @@ interface Course {
 
 /** Temps laissé à « Tout enregistrer » avant de retester. */
 const PAUSE_WATCH = 300;
+/** Avec la sauvegarde automatique de VS Code, le code est souvent à moitié écrit : on attend un vrai arrêt. */
+const PAUSE_WATCH_AUTOMATIQUE = 3000;
 /** Temps laissé à l'étudiant entre deux frappes avant de relire son code. */
 const PAUSE_RELECTURE = 300;
+/** Dossiers où l'étudiant a coupé tdf. Notés ici et pas dans le projet : un .vscode/ n'a rien à faire dans un rendu. */
+const CLE_PROJETS_COUPES = 'projetsCoupes';
+/** Dernière Libft ouverte : les entraînements Libft de tdf s'en servent. */
+const CLE_LIBFT = 'libft';
 
 /** Relie les morceaux : quel projet est ouvert, quoi tester, quoi afficher. */
 export class Controleur implements vscode.Disposable {
@@ -61,31 +70,45 @@ export class Controleur implements vscode.Disposable {
   private readonly panneauPret = new PanneauPret();
   private readonly panneauMemoire = new PanneauMemoire();
   private readonly header = new Header42(
-    (uri) => this.estDuProjet(cheminReel(uri)),
-    () => this.identiteDuProjet(),
+    (uri) => this.situer(uri),
+    () => this.vue?.headers ?? [],
   );
   private readonly rendu: Rendu;
   private readonly reglages: PageDeReglages;
-  private readonly onglet = new OngletTests((demande) => this.lancer(demande));
+  private readonly atelier: Atelier;
+  private readonly visualiseur: Visualiseur;
+  /** Créé avec le projet : sans lui, VS Code n'affiche pas la fiole des tests à gauche. */
+  private onglet: OngletTests | undefined;
   private readonly abonnements: vscode.Disposable[];
   private projet: Projet | undefined;
+  /** Le projet reconnu, même si l'étudiant y a coupé tdf. */
+  private reconnu: Projet | undefined;
+  /** Vrai dès qu'un premier projet a été vu dans cette fenêtre. */
+  private prepare = false;
   private vue: Vue | undefined;
   private course: Course | undefined;
   /** Mode watch : fonctions enregistrées, pas encore retestées. */
   private readonly aRetester = new Set<string>();
   private attenteWatch: NodeJS.Timeout | undefined;
+  private pauseWatch = PAUSE_WATCH;
   private attenteRelecture: NodeJS.Timeout | undefined;
 
   constructor(services: Services) {
     this.services = services;
-    this.installateur = new Installateur(services, () => this.course !== undefined || this.terminal.ouvert);
+    this.installateur = new Installateur(
+      services,
+      () => this.course !== undefined || this.terminal.ouvert || this.atelier.examenOuvert,
+      () => this.reconnu?.chemin,
+    );
     this.norme = new Norme(services.norminette, services.journal);
     this.rendu = new Rendu(services.journal);
-    this.reglages = new PageDeReglages(services.extension, services.memoire, () => this.constats());
+    this.reglages = new PageDeReglages(services.contexte, () => this.constats(), () => this.basculerProjet());
+    this.atelier = new Atelier(services);
+    this.visualiseur = new Visualiseur(services, (projet) => this.enregistrerLeCode(projet));
     this.abonnements = [
-      this.installateur, this.norme, this.barre, this.terminal, this.boutons, this.problemes, this.onglet,
+      this.installateur, this.norme, this.barre, this.terminal, this.boutons, this.problemes,
       this.survol, this.relecture, this.rendu, this.header, this.panneauPret, this.panneauMemoire,
-      this.reglages,
+      this.reglages, this.atelier, this.visualiseur,
     ];
   }
 
@@ -100,6 +123,9 @@ export class Controleur implements vscode.Disposable {
       }),
       vscode.window.onDidChangeActiveTextEditor(() => this.changerDeProjet()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.changerDeProjet()),
+      vscode.workspace.onWillSaveTextDocument(({ reason }) => {
+        this.pauseWatch = reason === vscode.TextDocumentSaveReason.AfterDelay ? PAUSE_WATCH_AUTOMATIQUE : PAUSE_WATCH;
+      }),
       vscode.workspace.onDidSaveTextDocument((document) => this.surEnregistrement(document)),
       vscode.workspace.onDidChangeTextDocument(({ document }) => this.surFrappe(document)),
       vscode.workspace.onDidDeleteFiles(({ files }) => {
@@ -130,17 +156,16 @@ export class Controleur implements vscode.Disposable {
       }),
     );
     this.changerDeProjet();
-
-    const testeur = this.installateur.testeur();
-    journal.info(testeur ? `tdf ${version(testeur)} dans ${testeur.racine}` : 'tdf n\'est pas installé');
-    // En arrière-plan : VS Code n'attend ni le réseau, ni la réponse aux questions.
-    void this.preparer(testeur);
+    if (!this.projet) {
+      journal.info('Aucun projet de tdf ici : l\'extension reste en sommeil.');
+    }
   }
 
   dispose(): void {
     this.course?.arret.abort();
     clearTimeout(this.attenteWatch);
     clearTimeout(this.attenteRelecture);
+    this.onglet?.dispose();
     vscode.Disposable.from(...this.abonnements).dispose();
   }
 
@@ -156,7 +181,9 @@ export class Controleur implements vscode.Disposable {
     }
     const projet = this.projet;
     if (!projet) {
-      void vscode.window.showInformationMessage('Aucun projet reconnu ici : ouvre une Libft, un ft_printf, un get_next_line ou un push_swap.');
+      void vscode.window.showInformationMessage(this.reconnu
+        ? 'tdf est coupé dans ce projet : « tdf: Activer ou couper tdf dans ce projet » le remet.'
+        : 'Aucun projet reconnu ici : ouvre une Libft, un ft_printf, un get_next_line ou un push_swap.');
       return;
     }
     if (this.course) {
@@ -194,7 +221,7 @@ export class Controleur implements vscode.Disposable {
       course.fonctions = await choisir();
       (course.fonctions ?? FONCTIONS_LIBFT).forEach((nom) => this.aRetester.delete(nom));
       this.rafraichir();
-      this.onglet.commencer(course.fonctions, requete);
+      this.onglet?.commencer(course.fonctions, requete);
       ({ bilan, casses } = await this.tester(testeur, course));
     } catch (erreur) {
       if (erreur instanceof TestsArretes) {
@@ -209,7 +236,7 @@ export class Controleur implements vscode.Disposable {
       this.course = undefined;
       this.rafraichir();
       // Un autre projet a pu être ouvert entre-temps : l'onglet ne montre plus ces tests.
-      this.onglet.terminer(this.projet?.chemin === projet.chemin ? bilan : undefined, course.fonctions);
+      this.onglet?.terminer(this.projet?.chemin === projet.chemin ? bilan : undefined, course.fonctions);
       finir();
       this.retesterBientot();
     }
@@ -273,6 +300,49 @@ export class Controleur implements vscode.Disposable {
     this.terminal.ouvrir(testeur, this.projet);
   }
 
+  /** Examen blanc ou reprise de celui qui est gardé, avec le vrai examshell de tdf. */
+  async passerUnExamen(): Promise<void> {
+    const testeur = await this.testeurPret();
+    if (!testeur) {
+      return;
+    }
+    try {
+      await this.atelier.passerUnExamen(testeur, this.exercices(testeur));
+    } catch (erreur) {
+      signaler(this.services.journal, 'L\'examen ne démarre pas', erreur);
+    }
+  }
+
+  async sEntrainer(): Promise<void> {
+    const testeur = await this.testeurPret();
+    if (testeur) {
+      await this.atelier.sEntrainer(this.exercices(testeur));
+    }
+  }
+
+  async voirLesPiles(): Promise<void> {
+    if (this.projet?.module === 'push_swap') {
+      await this.visualiseur.ouvrir(this.projet);
+    } else {
+      void vscode.window.showInformationMessage('Ouvre ton push_swap pour le voir pas à pas.');
+    }
+  }
+
+  /** tdf installé et à jour, ou undefined si l'étudiant ne l'installe pas. */
+  private async testeurPret(): Promise<Testeur | undefined> {
+    if (!this.installateur.testeur() && !(await this.installateur.installer())) {
+      return undefined;
+    }
+    await this.installateur.pret();
+    return this.installateur.testeur();
+  }
+
+  private exercices(testeur: Testeur): Exercices {
+    const { norminette, memoire } = this.services;
+    const commande = norminette.trouver();
+    return new Exercices(testeur, { dossierNorminette: commande && dirname(commande), libft: memoire.get<string>(CLE_LIBFT) });
+  }
+
   async installer(): Promise<void> {
     if (await this.installateur.installer()) {
       await this.proposerLesTests();
@@ -281,6 +351,34 @@ export class Controleur implements vscode.Disposable {
 
   mettreAJour(): Promise<void> {
     return this.installateur.mettreAJour();
+  }
+
+  /** Coupe tdf dans ce projet seulement, ou le remet. Rien n'est écrit dans le projet. */
+  async basculerProjet(): Promise<void> {
+    const projet = this.reconnu;
+    if (!projet) {
+      void vscode.window.showInformationMessage('Aucun projet de tdf ici : il n\'y a rien à couper.');
+      return;
+    }
+    const { memoire } = this.services;
+    const coupes = memoire.get<string[]>(CLE_PROJETS_COUPES, []);
+    const couper = !coupes.includes(projet.chemin);
+    await memoire.update(CLE_PROJETS_COUPES, couper ? [...coupes, projet.chemin] : coupes.filter((chemin) => chemin !== projet.chemin));
+    if (couper) {
+      this.course?.arret.abort();
+    }
+    this.changerDeProjet();
+    if (couper) {
+      const remettre = 'Remettre';
+      const choix = await vscode.window.showInformationMessage(`tdf est coupé dans ${NOMS[projet.module]}. Tes autres projets ne changent pas.`, remettre);
+      if (choix === remettre && this.estCoupe(projet)) {
+        await this.basculerProjet();
+      }
+    }
+  }
+
+  private estCoupe({ chemin }: Projet): boolean {
+    return this.services.memoire.get<string[]>(CLE_PROJETS_COUPES, []).includes(chemin);
   }
 
   ouvrirReglages(): void {
@@ -354,7 +452,7 @@ export class Controleur implements vscode.Disposable {
   private retesterBientot(): void {
     clearTimeout(this.attenteWatch);
     if (this.aRetester.size > 0) {
-      this.attenteWatch = setTimeout(() => void this.retester(), PAUSE_WATCH);
+      this.attenteWatch = setTimeout(() => void this.retester(), this.pauseWatch);
     }
   }
 
@@ -385,7 +483,7 @@ export class Controleur implements vscode.Disposable {
     course.faits = bilan.tests.filter((test) => test.etat !== 'non teste').length;
     this.afficherLaBarre();
     if (this.projet?.chemin === course.projet.chemin) {
-      this.onglet.avancer(bilan);
+      this.onglet?.avancer(bilan);
     }
   }
 
@@ -410,10 +508,13 @@ export class Controleur implements vscode.Disposable {
 
   // ── Installation ─────────────────────────────────────────────
 
-  private async preparer(testeur: Testeur | undefined): Promise<void> {
+  /** Au premier projet ouvert, en arrière-plan. Une fenêtre sans projet de 42 ne télécharge et ne demande rien. */
+  private async preparer(): Promise<void> {
+    const testeur = this.installateur.testeur();
+    this.services.journal.info(testeur ? `tdf ${version(testeur)} dans ${testeur.racine}` : 'tdf n\'est pas installé');
     if (testeur) {
       await this.installateur.mettreAJourSiBesoin(testeur);
-    } else if (this.projet && (await this.installateur.proposer())) {
+    } else if (await this.installateur.proposer()) {
       await this.proposerLesTests();
     }
     await this.proposerNorminette();
@@ -435,11 +536,16 @@ export class Controleur implements vscode.Disposable {
   private constats(): Constats {
     const testeur = this.installateur.testeur();
     const identite = this.header.identiteTrouvee();
+    const voisine = extensionQuiFaitDeja('norminette');
+    const autreHeader = extensionQuiFaitDeja('header');
     return {
+      projet: this.reconnu && { nom: NOMS[this.reconnu.module], actif: this.projet !== undefined },
       trouves: { login: identite?.login, email: identite?.mail },
       infos: [
         testeur ? `tdf ${version(testeur)}, ${testeur.gere ? 'installé par l\'extension' : `dans ${testeur.racine}`}` : 'tdf n\'est pas installé',
         this.services.norminette.trouver() ? 'Norminette installée' : 'Norminette pas installée',
+        ...(voisine ? [`« ${voisine} » souligne déjà la norme : tdf ne le fait pas en double`] : []),
+        ...(autreHeader ? [`« ${autreHeader} » s'occupe déjà du header 42`] : []),
       ],
     };
   }
@@ -458,12 +564,12 @@ export class Controleur implements vscode.Disposable {
       }
     }
     // Rien dans l'éditeur : on garde le projet affiché tant qu'il est ouvert.
-    const actuel = this.projet && projetDans(this.projet.chemin);
+    const actuel = this.reconnu && projetDans(this.reconnu.chemin);
     if (actuel && dossiers.some((dossier) => estDans(actuel.chemin, realpathSync(dossier.uri.fsPath)))) {
       return actuel;
     }
     for (const { uri } of dossiers) {
-      const projet = this.premierProjet(uri.fsPath);
+      const projet = premierProjet(uri.fsPath);
       if (projet) {
         return projet;
       }
@@ -471,40 +577,26 @@ export class Controleur implements vscode.Disposable {
     return undefined;
   }
 
-  /** Le dossier lui-même, sinon son premier sous-dossier reconnu (~/cursus/libft). */
-  private premierProjet(dossier: string): Projet | undefined {
-    const direct = projetDans(dossier);
-    if (direct) {
-      return direct;
+  private situer(uri: vscode.Uri): 'projet' | 'coupé' | 'ailleurs' {
+    const chemin = cheminReel(uri);
+    if (this.estDuProjet(chemin)) {
+      return 'projet';
     }
-    return readdirSync(dossier, { withFileTypes: true })
-      .filter((entree) => entree.isDirectory() && !entree.name.startsWith('.'))
-      .map((entree) => projetDans(join(dossier, entree.name)))
-      .find((projet) => projet !== undefined);
+    return chemin && this.reconnu && !this.projet && estDans(chemin, this.reconnu.chemin) ? 'coupé' : 'ailleurs';
   }
 
   private estDuProjet(chemin: string | undefined): boolean {
     return chemin !== undefined && this.projet !== undefined && estDans(chemin, this.projet.chemin);
   }
 
-  /** Login et mail du header le plus récent du projet. */
-  private identiteDuProjet(): Identite | undefined {
-    const recents = [...(this.vue?.fichiers ?? [])].sort((a, b) => b.date - a.date);
-    for (const { chemin } of recents) {
-      const header = lireHeader(readFileSync(chemin, 'utf8'));
-      if (header) {
-        return header;
-      }
-    }
-    return undefined;
-  }
-
   private changerDeProjet(): void {
     const avant = this.projet?.chemin;
     try {
-      this.projet = this.chercherProjet();
+      this.reconnu = this.chercherProjet();
+      this.projet = this.reconnu && !this.estCoupe(this.reconnu) ? this.reconnu : undefined;
     } catch (erreur) {
       this.services.journal.warn(`Recherche du projet : ${message(erreur)}`);
+      this.reconnu = undefined;
       this.projet = undefined;
     }
     this.rafraichir();
@@ -512,6 +604,14 @@ export class Controleur implements vscode.Disposable {
     if (this.projet?.chemin !== avant) {
       this.aRetester.clear();
       void this.rendu.relire(this.projet);
+      this.reglages.actualiser();
+      if (this.projet?.module === 'libft') {
+        void this.services.memoire.update(CLE_LIBFT, this.projet.chemin);
+      }
+    }
+    if (this.projet && !this.prepare) {
+      this.prepare = true;
+      void this.preparer();
     }
   }
 
@@ -523,6 +623,9 @@ export class Controleur implements vscode.Disposable {
   private surFrappe(document: vscode.TextDocument): void {
     if (document.languageId !== 'c' || !this.estDuProjet(cheminReel(document.uri))) {
       return;
+    }
+    if (this.pauseWatch === PAUSE_WATCH_AUTOMATIQUE) {
+      this.retesterBientot();
     }
     clearTimeout(this.attenteRelecture);
     this.attenteRelecture = setTimeout(() => this.relireLeCode(), PAUSE_RELECTURE);
@@ -560,15 +663,35 @@ export class Controleur implements vscode.Disposable {
       this.vue = this.photographier();
       const course = this.courseAffichee();
       this.afficherLaBarre();
-      this.onglet.afficher(this.vue);
+      if (this.vue) {
+        this.onglet ??= new OngletTests((demande) => this.lancer(demande));
+        this.onglet.afficher(this.vue);
+      } else if (!this.course) {
+        this.onglet?.dispose();
+        this.onglet = undefined;
+      }
       this.boutons.afficher(this.vue, course && (course.fonctions ? new Set(course.fonctions) : 'tout'));
       this.problemes.afficher(this.vue);
       this.survol.afficher(this.vue);
       this.panneauMemoire.afficher(this.vue);
       this.afficherPret();
-      void vscode.commands.executeCommand('setContext', 'tdf.teste', this.vue?.bilan !== undefined);
+      this.annoncerLeContexte();
     } catch (erreur) {
       this.services.journal.error(`Affichage : ${message(erreur)}`);
+    }
+  }
+
+  /** Dit à package.json quels boutons et quelles commandes montrer. Sans projet : presque rien. */
+  private annoncerLeContexte(): void {
+    const contexte = {
+      projet: this.projet?.module,
+      reconnu: this.reconnu !== undefined,
+      teste: this.vue?.bilan !== undefined,
+      enCours: this.course !== undefined,
+      installe: this.installateur.testeur() !== undefined,
+    };
+    for (const [nom, valeur] of Object.entries(contexte)) {
+      void vscode.commands.executeCommand('setContext', `tdf.${nom}`, valeur);
     }
   }
 
@@ -620,7 +743,8 @@ export class Controleur implements vscode.Disposable {
       enCours: this.courseAffichee(),
       score: this.vue.score,
       perime: this.vue.perime,
+      watch: this.vue.projet.module === 'libft' ? estActif('watch') : undefined,
     };
-    this.barre.afficher(etat, this.services.maison.daltonien, this.vue?.projet.module === 'libft' ? estActif('watch') : undefined);
+    this.barre.afficher(etat, this.services.maison.daltonien);
   }
 }

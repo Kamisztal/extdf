@@ -1,6 +1,6 @@
 import type { Interrupteur } from '../../reglages.ts';
 
-export type IdOption = Interrupteur | 'theme' | 'icones';
+export type IdOption = Interrupteur | 'theme' | 'icones' | 'projet';
 export type IdChamp = 'login' | 'email';
 
 export interface Option {
@@ -27,6 +27,12 @@ export interface Groupe {
 
 /** Le contenu de la page. Pour ajouter un réglage : ici, dans `Interrupteur` et dans package.json. */
 export const GROUPES: readonly Groupe[] = [
+  {
+    titre: 'Ce projet',
+    options: [
+      { id: 'projet', titre: 'tdf dans ce projet', texte: 'Coupé, tdf ne teste, ne souligne et ne modifie plus rien ici. Tes autres projets gardent leurs réglages.' },
+    ],
+  },
   {
     titre: 'Ambiance',
     options: [
@@ -78,6 +84,8 @@ export const ACTIONS = {
 
 export interface EtatDesReglages {
   options: Record<IdOption, boolean>;
+  /** Le projet ouvert. Sans lui, « Ce projet » n'apparaît pas. */
+  projet?: { nom: string; actif: boolean };
   champs: Record<IdChamp, string>;
   /** Ce qui sera utilisé si le champ reste vide. */
   trouves: Partial<Record<IdChamp, string>>;

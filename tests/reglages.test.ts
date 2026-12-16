@@ -12,11 +12,14 @@ const { contributes } = JSON.parse(readFileSync(join(import.meta.dirname, '..', 
   };
 };
 
+/** Le thème et les icônes sont des réglages de VS Code ; les projets coupés sont notés par l'extension. */
+const HORS_REGLAGES = ['theme', 'icones', 'projet'];
+
 test('la page montre tous les réglages de package.json, et rien d\'autre', () => {
   const properties = Object.entries(contributes.configuration.properties);
   const interrupteurs = properties.filter(([, { type }]) => type === 'boolean').map(([nom]) => nom.replace('tdf.', ''));
   const affiches = GROUPES.flatMap(({ options }) => options.map(({ id }) => id));
-  assert.deepEqual(affiches.filter((id) => id !== 'theme' && id !== 'icones').sort(), interrupteurs.sort());
+  assert.deepEqual(affiches.filter((id) => !HORS_REGLAGES.includes(id)).sort(), interrupteurs.sort());
   for (const { id } of GROUPES.flatMap(({ champs }) => champs ?? [])) {
     assert.equal(contributes.configuration.properties[`tdf.${id}`]?.type, 'string');
   }
@@ -37,7 +40,7 @@ test('la page refuse tout ce qui n\'est pas prévu', () => {
 });
 
 test('chaque option de la page a son interrupteur et son explication', () => {
-  const page = ecrirePage({ source: 'vscode:', style: 's', script: 'j', titre: 't', fou: 'f', icones: [] });
+  const page = ecrirePage({ source: 'vscode:', styles: ['s'], scripts: ['j'], titre: 't', fou: 'f', icones: [] });
   for (const { id, texte } of GROUPES.flatMap(({ options }) => options)) {
     assert.ok(page.includes(`data-option="${id}"`));
     assert.ok(texte.length > 20);

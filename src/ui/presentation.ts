@@ -13,6 +13,8 @@ export interface Etat {
   score?: Score;
   /** Le code a été modifié après le dernier test. */
   perime: boolean;
+  /** Libft : le mode watch est-il actif ? undefined quand il n'existe pas pour ce projet. */
+  watch?: boolean;
 }
 
 export type Couleur = 'reussi' | 'echec' | 'accent' | 'aucune';
@@ -105,10 +107,19 @@ function texteEnCours({ projet }: Etat, { faits, fonctions }: NonNullable<Etat['
   return projet.module === 'libft' ? `${nom} ${faits}/${(fonctions ?? FONCTIONS_LIBFT).length}` : nom;
 }
 
+/** Le bas de l'infobulle : ce qui n'a pas besoin d'un bouton à lui dans la barre d'état. */
+function raccourcis({ watch }: Etat): string {
+  return [
+    '[$(terminal) Ouvrir tdf](command:tdf.ouvrirTesteur)',
+    ...(watch === undefined ? [] : [`[${watch ? '$(eye) Watch actif' : '$(eye-closed) Watch coupé'}](command:tdf.basculerWatch)`]),
+    '[$(settings-gear) Réglages](command:tdf.reglages)',
+  ].join(' \u00a0·\u00a0 ');
+}
+
 export function presenter(etat: Etat): Presentation {
   const nom = NOMS[etat.projet.module];
   const titre = `**${FOU} Le testeur des fous · ${echapper(nom)}**`;
-  const bulle = (...blocs: string[]) => [titre, ...blocs].join('\n\n');
+  const bulle = (...blocs: string[]) => [titre, ...blocs, ...(etat.testeurInstalle && !etat.enCours ? ['---', raccourcis(etat)] : [])].join('\n\n');
 
   if (etat.installation) {
     return { texte: '$(sync~spin) Installation de tdf', couleur: 'accent', infobulle: bulle('Téléchargement depuis GitHub...') };

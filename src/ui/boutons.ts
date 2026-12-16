@@ -72,20 +72,25 @@ export class Boutons implements vscode.CodeLensProvider, vscode.Disposable {
       etat.arguments = [fonction];
       etat.tooltip = messages(test).map(({ texte }) => texte).join('\n');
     }
-    return [etat, relancer];
+    // Un résultat bon et à jour n'a pas besoin d'être relancé.
+    const aJour = test.etat === 'reussi' && !brouillon && !vue.estModifie(fonction);
+    return aJour ? [etat] : [etat, relancer];
   }
 
-  private pourLeProjet({ bilan, perime }: Vue, brouillon: boolean): vscode.Command[] {
+  private pourLeProjet({ projet, bilan, perime }: Vue, brouillon: boolean): vscode.Command[] {
+    const { module } = projet;
+    const piles = module === 'push_swap' ? [{ title: 'Voir pas à pas', command: 'tdf.piles', tooltip: 'Les deux piles et tes coups, un par un' }] : [];
     if (this.enCours) {
       return [{ title: '$(sync~spin)\u00a0Tests en cours', command: 'tdf.arreterTests', tooltip: 'Arrêter les tests' }];
     }
     if (!bilan) {
-      return [{ title: '🃏 Tester', command: 'tdf.lancerTests' }];
+      return [{ title: '🃏 Tester', command: 'tdf.lancerTests' }, ...piles];
     }
     const score = bilan.incomplet ? '⚠️ Tests impossibles ici' : `${bilan.ok === bilan.total ? '✅' : '❌'} ${bilan.ok}/${bilan.total}`;
     return [
       { title: `${score}${brouillon || perime ? ' · modifié depuis' : ''}`, command: 'workbench.panel.testResults.view.focus', tooltip: 'Voir le détail, avec l\'attendu et l\'obtenu' },
       { title: 'Relancer', command: 'tdf.lancerTests' },
+      ...piles,
     ];
   }
 }

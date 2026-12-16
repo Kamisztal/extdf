@@ -1,0 +1,24 @@
+/* push_swap pas à pas. Les couleurs et le ciel sont dans media/commun.css. */
+body { height: 100vh; }
+main { position: relative; display: flex; flex-direction: column; gap: 10px; height: 100%; max-width: 1000px; margin: 0 auto; padding: 16px 20px; }
+
+#reglages { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.tailles { display: inline-flex; gap: 4px; }
+#nombres, #strategie { padding: 4px 8px; border: 2px solid var(--mur); border-radius: 0; background: var(--sol); color: var(--texte); font: inherit; }
+#nombres { flex: 1; min-width: 160px; }
+#nombres:focus, #strategie:focus { border-color: var(--violet); outline: none; }
+#nombres::placeholder { color: var(--pale); }
+#nombres[aria-invalid='true'] { border-color: var(--rouge); }
+
+#etat { min-height: 1.5em; margin: 0; color: var(--texte); }
+#etat.bon { color: var(--vert); }
+#etat.mauvais { color: var(--rouge); }
+
+#piles { flex: 1; width: 100%; min-height: 0; background: var(--sol); image-rendering: pixelated; }
+
+#lecture { display: flex; align-items: center; gap: 8px; }
+#lecture .action { min-width: 40px; }
+#position { flex: 1; min-width: 60px; accent-color: var(--violet); }
+
+#coups { margin: 0; overflow: hidden; color: var(--pale); text-align: center; white-space: pre; }
+#coups b { padding: 0 8px; background: var(--violet); color: var(--fond); font-weight: normal; }

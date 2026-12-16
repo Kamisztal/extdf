@@ -14,7 +14,7 @@ interface Paquet {
   contributes: {
     themes: { id: string; path: string }[];
     iconThemes: { id: string; path: string }[];
-    configurationDefaults?: unknown;
+    configurationDefaults: Record<string, unknown>;
   };
 }
 
@@ -30,8 +30,9 @@ interface Associations {
 const { activationEvents, contributes } = json<Paquet>('package.json');
 
 test('le thème et les icônes ne s\'activent pas tout seuls', () => {
-  // configurationDefaults est le moyen, pour une extension, d'imposer un réglage à l'installation.
-  assert.equal(contributes.configurationDefaults, undefined);
+  // configurationDefaults est le moyen, pour une extension, d'imposer un réglage à l'installation :
+  // seul notre propre langage d'examen a le droit d'y être.
+  assert.deepEqual(Object.keys(contributes.configurationDefaults), ['[tdf-c-exam]']);
   // Sans activation par langage, le magasin de VS Code ouvre son choix de thèmes après l'installation.
   assert.ok(activationEvents.some((evenement) => evenement.startsWith('onLanguage')));
   const source = readFileSync(join(RACINE, 'src', 'ui', 'apparence.ts'), 'utf8');

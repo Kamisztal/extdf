@@ -6,6 +6,7 @@ import type { Projet } from '../noyau/projet.ts';
 import { estActif } from '../reglages.ts';
 import type { Norminette } from '../tdf/norminette.ts';
 import { adresse } from './chemins.ts';
+import { extensionQuiFaitDeja } from './voisines.ts';
 
 function estVerifiable(chemin: string): boolean {
   return chemin.endsWith('.c') || chemin.endsWith('.h');
@@ -94,7 +95,8 @@ export class Norme implements vscode.Disposable {
       }
       for (const { chemin, erreurs } of rapport) {
         const lignes = readFileSync(chemin, 'utf8').split('\n');
-        this.collection.set(adresse(chemin), erreurs.map((erreur) => probleme(erreur, lignes)));
+        // Une autre extension les souligne déjà : on compte les erreurs sans les afficher deux fois.
+        this.collection.set(adresse(chemin), extensionQuiFaitDeja('norminette') ? [] : erreurs.map((erreur) => probleme(erreur, lignes)));
         const graves = erreurs.filter(({ simpleRemarque }) => !simpleRemarque);
         if (graves.length > 0) {
           this.erreurs.set(chemin, { nombre: graves.length, ligne: graves[0]!.ligne - 1 });

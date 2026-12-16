@@ -52,6 +52,16 @@ export class Maison {
     return lire(this.fichier('couleurs.txt'))?.startsWith('1') ?? false;
   }
 
+  /** Numéro de la langue choisie dans tdf : 0 pour le français. */
+  get langue(): number {
+    return Number.parseInt(lire(this.fichier('langue.txt')) ?? '', 10) || 0;
+  }
+
+  /** « Conditions réelles » dans les réglages de l'examshell. */
+  get conditionsReelles(): boolean {
+    return /^reel=1$/m.test(lire(this.fichier('exam.cfg')) ?? '');
+  }
+
   /**
    * Dernier résultat écrit par tdf pour ce projet. tdf ne garde qu'un fichier par module,
    * tous projets confondus : on ne rend rien si le fichier vient d'un autre dossier.

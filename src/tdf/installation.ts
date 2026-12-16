@@ -8,6 +8,9 @@ const executer = promisify(execFile);
 
 export const DEPOT_TDF = 'https://github.com/SplatchAFK/testeur_des_fous.git';
 
+/** La plus ancienne version dont l'extension sait lire les résultats. */
+export const VERSION_MINIMALE = '3.9.0';
+
 /** Sans espace dans le chemin : le module printf de tdf ne les supporte pas. */
 export const DOSSIER_EXTENSION = join(homedir(), '.tdf-vscode');
 
@@ -49,8 +52,11 @@ export class Installation {
     this.depot = depot;
   }
 
-  /** Dans l'ordre : le réglage, la commande `tdf` déjà installée, puis le clone de l'extension. */
-  trouver(reglage = ''): Testeur | undefined {
+  /**
+   * Dans l'ordre : le réglage, la commande `tdf` déjà installée, le clone de l'extension, puis un
+   * testeur cloné à côté du projet sans installer la commande, comme le conseille le README de tdf.
+   */
+  trouver(reglage = '', projet?: string): Testeur | undefined {
     if (reglage) {
       return estTdf(reglage) ? { racine: reglage, gere: false } : undefined;
     }
@@ -58,7 +64,13 @@ export class Installation {
     if (racine && racine !== this.dossierClone && estTdf(racine)) {
       return { racine, gere: false };
     }
-    return estTdf(this.dossierClone) ? { racine: this.dossierClone, gere: true } : undefined;
+    if (estTdf(this.dossierClone)) {
+      return { racine: this.dossierClone, gere: true };
+    }
+    const voisin = [...(projet ? [dirname(projet), projet] : []), homedir()]
+      .map((dossier) => join(dossier, 'testeur_des_fous'))
+      .find(estTdf);
+    return voisin ? { racine: voisin, gere: false } : undefined;
   }
 
   /** Clone à côté puis renomme : un clone interrompu ne laisse pas un testeur à moitié installé. */
@@ -92,4 +104,11 @@ export class Installation {
 export function version(testeur: Testeur): string {
   const entete = readFileSync(join(testeur.racine, 'moteur', 'version.h'), 'utf8');
   return /define TDF_VERSION "([^"]+)"/.exec(entete)?.[1] ?? '?';
+}
+
+export function tropAncien(testeur: Testeur): boolean {
+  const nombres = (texte: string) => texte.split('.').map((morceau) => Number.parseInt(morceau, 10) || 0);
+  const [actuelle, minimale] = [nombres(version(testeur)), nombres(VERSION_MINIMALE)];
+  const rang = minimale.findIndex((nombre, i) => nombre !== (actuelle[i] ?? 0));
+  return rang >= 0 && (actuelle[rang] ?? 0) < minimale[rang]!;
 }

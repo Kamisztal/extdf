@@ -71,7 +71,7 @@ function recette(module: Module, temporaire: string, maison: Maison, complet: bo
   }
 }
 
-function environnement(temporaire: string, dossierNorminette = ''): NodeJS.ProcessEnv {
+export function environnement(temporaire: string, dossierNorminette = ''): NodeJS.ProcessEnv {
   // À la fin : les programmes de l'étudiant passent avant les nôtres.
   const chemins = [process.env.PATH, join(homedir(), '.local', 'bin'), dossierNorminette].filter(Boolean);
   return { ...process.env, PATH: chemins.join(delimiter), TMPDIR: temporaire, NO_COLOR: '1' };
@@ -129,14 +129,15 @@ async function localiserLesFuites(contenu: string, build: string | undefined, op
   }
 }
 
-interface Execution {
+export interface Execution {
   cwd: string;
   env: NodeJS.ProcessEnv;
   signal: AbortSignal;
   surSortie: (texte: string) => void;
 }
 
-function executer(args: string[], { cwd, env, signal, surSortie }: Execution): Promise<number> {
+/** Lance bash dans son propre groupe et rend son code de sortie. */
+export function executer(args: string[], { cwd, env, signal, surSortie }: Execution): Promise<number> {
   return new Promise((resoudre, rejeter) => {
     // Groupe à part : tdf lance des dizaines de programmes, il faut pouvoir tous les arrêter.
     const enfant = spawn('bash', args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });

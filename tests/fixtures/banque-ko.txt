@@ -1,0 +1,25 @@
+
+  ═════════════════════ BANQUE D'EXERCICES ══════════════════════
+   ft_strlen   0/111 réussis
+  ════════════════════════════════════════════════════════════════
+
+   Correction de ft_strlen en cours...
+= ft_strlen · sortie différente
+
+$> ./test | cat -e
+
+attendu : 23 octet(s) · obtenu : 24 octet(s) · première différence à l'octet 1
+
+--- attendu
+0$
+1$
+--- obtenu
+1$
+2$
+
+  trace : exam/traces/trace_ft_strlen.txt
+
+  ╔══════════════════════════════╗
+  ║           FAILURE            ║
+  ╚══════════════════════════════╝
+

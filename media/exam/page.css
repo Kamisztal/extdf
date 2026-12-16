@@ -1,0 +1,46 @@
+/* Le sujet, comme dans l'examshell de tdf. Les couleurs et le ciel sont dans media/commun.css. */
+main { position: relative; max-width: 780px; margin: 0 auto; padding: 22px 26px 40px; }
+
+#suivi { margin: 0 0 14px; color: var(--pale); }
+#suivi b { color: var(--texte); }
+#mode { color: var(--violet); letter-spacing: .12em; text-transform: uppercase; }
+#cases { letter-spacing: .25em; }
+#reste { float: right; }
+#reste.urgent { color: var(--jaune); }
+.n1 { color: var(--vert); }
+.n2 { color: var(--jaune); }
+.n3 { color: #ff8700; }
+.n4 { color: var(--rouge); }
+
+h1 { margin: 0; color: var(--bleu); font-size: 22px; font-weight: normal; }
+#contexte { margin: 2px 0 14px; padding-bottom: 14px; border-bottom: 3px double var(--mur); color: var(--pale); }
+
+#fiche { display: grid; grid-template-columns: max-content 1fr; gap: 2px 18px; margin: 0 0 16px; }
+#fiche dt { color: var(--pale); }
+#fiche dd { margin: 0; color: var(--jaune); }
+
+pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+#texte { font-size: 14px; line-height: 1.6; }
+
+/* Les mots de l'examshell sur fond clair, comme dans le terminal. */
+nav { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 22px 0 0; padding: 12px 0; background: var(--fond); }
+nav button { padding: 0; border: 0; background: none; color: var(--pale); font: inherit; cursor: pointer; }
+nav b { display: inline-block; margin-right: 8px; padding: 2px 10px; color: #181a26; }
+nav button:hover, nav button:focus-visible { color: var(--texte); outline: none; }
+nav button:hover b, nav button:focus-visible b { background: var(--violet); }
+nav button:disabled { opacity: .45; cursor: default; }
+b.vert { background: #8ce6aa; }
+b.bleu { background: #96c3ff; }
+b.jaune { background: #fadc82; }
+b.rose { background: #ffa5af; }
+
+#correction { margin-top: 22px; padding: 14px 16px; background: var(--sol); }
+#verdict { display: inline-block; padding: 2px 14px; color: #181a26; }
+#verdict.reussi { background: #8ce6aa; }
+#verdict.rate { background: #ff96a0; }
+#verdict.note { background: #fadc82; }
+#verdict.attente { padding: 0; color: var(--bleu); }
+#explication { margin: 8px 0 0; }
+#explication:empty { display: none; }
+#detail { margin-top: 10px; color: var(--pale); font-size: 12px; }
+#detail:empty { display: none; }

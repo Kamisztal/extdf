@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
 export type Module = 'libft' | 'printf' | 'gnl' | 'push_swap';
@@ -24,14 +24,28 @@ function lireMakefile(dossier: string): string | undefined {
   }
 }
 
-/** Mêmes règles, dans le même ordre, que `est_push_swap`, `est_printf`... dans le run.sh de tdf. */
+/** Ce que le Makefile fabrique, quand il le dit clairement. */
+function nomProduit(makefile: string): string | undefined {
+  const nom = /^NAME[ \t]*[:?+]?=[ \t]*([^#\r\n]*)/m.exec(makefile)?.[1]?.trim();
+  return nom && !nom.includes('$') ? nom : undefined;
+}
+
+/**
+ * Mêmes règles, dans le même ordre, que `est_push_swap`, `est_printf`... dans le run.sh de tdf.
+ * Une de plus : un Makefile qui fabrique un programme (« NAME = minishell ») n'est pas pour tdf,
+ * même s'il utilise libftprintf.a ou contient un libft.h.
+ */
 export function reconnaitre(dossier: string): Module | undefined {
   const contient = (fichier: string) => existsSync(join(dossier, fichier));
   const makefile = lireMakefile(dossier);
 
   if (makefile !== undefined) {
-    if (/^NAME\s*[:?+]?=\s*push_swap\s*$/m.test(makefile)) {
+    const nom = nomProduit(makefile);
+    if (nom === 'push_swap') {
       return 'push_swap';
+    }
+    if (nom !== undefined && !nom.endsWith('.a')) {
+      return undefined;
     }
     if (contient('ft_printf.h') || makefile.includes('libftprintf')) {
       return 'printf';
@@ -56,16 +70,23 @@ export function estDans(chemin: string, dossier: string): boolean {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && rel !== chemin);
 }
 
+/** Vrai pour un dossier qui se compile tout seul sans être un projet de tdf : minishell, un jeu, un site... */
+function estUnAutreProjet(dossier: string): boolean {
+  return ['Makefile', 'makefile', 'GNUmakefile', 'CMakeLists.txt'].some((nom) => existsSync(join(dossier, nom)))
+    && reconnaitre(dossier) === undefined;
+}
+
 /**
  * Projet qui contient `fichier`, sans remonter plus haut que `racine`.
- * Le plus haut gagne : un fichier de push_swap/libft/ appartient à push_swap.
+ * Le plus haut gagne : un fichier de push_swap/libft/ appartient à push_swap, et un fichier
+ * de minishell/libft/ n'appartient à aucun projet de tdf.
  */
 export function projetDuFichier(fichier: string, racine: string): Projet | undefined {
   let trouve: Projet | undefined;
   let dossier = dirname(fichier);
 
   while (estDans(dossier, racine)) {
-    trouve = projetDans(dossier) ?? trouve;
+    trouve = projetDans(dossier) ?? (estUnAutreProjet(dossier) ? undefined : trouve);
     const parent = dirname(dossier);
     if (parent === dossier) {
       break;
@@ -73,4 +94,16 @@ export function projetDuFichier(fichier: string, racine: string): Projet | undef
     dossier = parent;
   }
   return trouve;
+}
+
+/** Le dossier ouvert lui-même, sinon son premier sous-dossier reconnu (~/cursus/libft). */
+export function premierProjet(dossier: string): Projet | undefined {
+  const direct = projetDans(dossier);
+  if (direct || estUnAutreProjet(dossier)) {
+    return direct;
+  }
+  return readdirSync(dossier, { withFileTypes: true })
+    .filter((entree) => entree.isDirectory() && !entree.name.startsWith('.'))
+    .map((entree) => projetDans(join(dossier, entree.name)))
+    .find((projet) => projet !== undefined);
 }
