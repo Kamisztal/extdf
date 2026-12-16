@@ -2,11 +2,19 @@
   "name": "tdf-vscode",
   "displayName": "Le testeur des fous",
   "description": "Le testeur des fous dans VS Code : teste ta Libft, ft_printf, get_next_line ou push_swap, vois l'erreur et la norme dans ton code, et prépare l'exam.",
-  "version": "1.0.1",
-  "publisher": "tdf-vscode",
+  "version": "1.0.2",
+  "publisher": "Kamisztal",
   "private": true,
   "license": "MIT",
-  "icon": "media/icone.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kamisztal/extdf.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Kamisztal/extdf/issues"
+  },
+  "homepage": "https://github.com/Kamisztal/extdf#readme",
+  "icon": "media/icone-marketplace.png",
   "galleryBanner": {
     "color": "#0c0d18",
     "theme": "dark"

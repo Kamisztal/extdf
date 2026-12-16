@@ -1,5 +1,10 @@
 # Historique
 
+## 1.0.2
+
+- Première version publiée sur le Marketplace, sous l'éditeur Kamisztal. Si tu avais installé une version d'essai par fichier `.vsix`, désinstalle-la d'abord.
+- Nouvelle icône « Nuit des fous » et nouvelle page de présentation. Le guide complet est dans `docs/GUIDE.md`.
+
 ## 1.0.1
 
 - Le bouton « tdf » est de retour dans la barre d'état : il ouvre le menu du testeur des fous.

@@ -78,7 +78,7 @@ const SUITES = {
 
 exports.run = async () => {
   try {
-    const extension = vscode.extensions.getExtension('tdf-vscode.tdf-vscode');
+    const extension = vscode.extensions.getExtension('Kamisztal.tdf-vscode');
     assert.ok(extension, 'extension absente');
     await SUITES[process.env.TDF_PROJET]();
     const connues = await vscode.commands.getCommands(true);

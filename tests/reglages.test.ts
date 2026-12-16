@@ -29,7 +29,7 @@ test('la page montre tous les réglages de package.json, et rien d\'autre', () =
 
 test('la page refuse tout ce qui n\'est pas prévu', () => {
   assert.deepEqual(lireDemande({ type: 'basculer', id: 'watch' }), { type: 'basculer', id: 'watch' });
-  assert.deepEqual(lireDemande({ type: 'ecrire', id: 'login', valeur: ' pmisztal ' }), { type: 'ecrire', id: 'login', valeur: 'pmisztal' });
+  assert.deepEqual(lireDemande({ type: 'ecrire', id: 'login', valeur: ' etudiant ' }), { type: 'ecrire', id: 'login', valeur: 'etudiant' });
   assert.deepEqual(lireDemande({ type: 'ecrire', id: 'email', valeur: '' }), { type: 'ecrire', id: 'email', valeur: '' });
   for (const mauvaise of [
     undefined, null, {}, { type: 'basculer', id: 'dossierTesteur' }, { type: 'lancer', commande: 'workbench.action.quit' }, { type: 'lancer', commande: 'toString' },
